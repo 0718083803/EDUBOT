@@ -1,0 +1,89 @@
+# EDUBOT architecture
+
+## Purpose
+
+An official EduVest school information service on WhatsApp: school information and FAQs,
+secure student services for verified guardians, and consent-based announcements, managed by
+school staff without a developer. Menu-driven; no AI in the initial release.
+
+## Layers
+
+```
+WhatsApp (Meta Cloud API)          Simulator UI (public/simulator.*)
+        │ POST /webhook (raw body)          │ POST /sim/send (JSON)
+        ▼                                   ▼
+ routes/webhook.ts                   routes/simulator.ts
+   provider.parseWebhook()             toIncomingMessage()
+        │  200 ack, then process            │
+        └──────────────┬────────────────────┘
+                       ▼
+             bot/pipeline.ts  handleIncoming()
+               1. dedupe (webhook_events)
+               2. metadata log (message_log, hashed phone)
+               3. bot/router.ts  routeMessage()  → OutgoingMessage[]
+               4. provider.send()  + metadata log
+                       ▼
+        whatsapp/provider.ts  WhatsAppProvider
+          ├─ simulator.ts   (in-memory transcripts)
+          └─ metaCloud.ts   (stub until Phase 7)
+                       ▼
+             db/ (SQLite via better-sqlite3)
+```
+
+Key rule: **there is one message pipeline.** The simulator is just another provider plus an
+input route; it does not contain its own bot logic.
+
+## Decisions
+
+| Decision | Reason |
+| --- | --- |
+| `createApp(deps)` separate from `server.ts` | Tests build the app with an in-memory DB and a captured logger, no network listener |
+| Provider interface with `parseWebhook(rawBody, headers)` | Meta's `X-Hub-Signature-256` is an HMAC over the exact raw bytes; the webhook route uses `express.raw()` and no JSON parser runs before it |
+| Ack webhook first, process after (`setImmediate`) | Slow processing must not cause Meta to retry; Phase 7 may move this onto a durable queue |
+| Dedupe on `webhook_events(provider, event_id)` | Meta can deliver the same event more than once |
+| Meta stub returns 503 (unconfigured) / 501 (configured) | Fails safely; never contacts Meta before Phase 7 |
+| SQLite, WAL, `foreign_keys = ON`, portable SQL | Simple single-instance deployment; plan a PostgreSQL migration if EDUBOT grows to multiple instances/campuses |
+| Versioned SQL migrations, one transaction per file | A failed migration leaves no partial schema; reruns are no-ops |
+| Full schema in migration 001 | Later phases build on a reviewed data model instead of churning it |
+| `updated_at` set by the application, not triggers | Keeps the schema portable to PostgreSQL |
+| Immutable event tables have `created_at` only | `consent_records`, `webhook_events`, `message_log`, `audit_log` are append-only |
+| `ON DELETE RESTRICT` everywhere | Records are deactivated/revoked, not hard-deleted, preserving history |
+
+## Logging and privacy
+
+- pino structured JSON logs.
+- Two redaction layers applied before output: sensitive key names at any depth
+  (`phone`, `from`, `to`, `text`, `body`, `code`, `token`, `authorization`, `password`, …) and
+  patterns inside any string (international/bare phone numbers, bearer and Meta tokens, 6–8 digit codes).
+- Error **messages are never logged**: `safeError()` keeps the error type, code, status and stack
+  frames only, because provider errors can echo user message text that patterns cannot detect.
+- Tests assert against the actual serialized log output, including full end-to-end conversations.
+- `message_log` stores metadata only (direction, kind, provider, HMAC of the phone number).
+- A retention purge runs at startup and daily: `message_log` and `webhook_events` older than
+  `MESSAGE_LOG_RETENTION_DAYS`, plus expired `sessions`.
+
+## Schema overview (migration 001)
+
+| Area | Tables |
+| --- | --- |
+| Administration | `admin_roles` (seeded: super_admin, office_staff, viewer), `admin_users`, `audit_log` |
+| People | `students`, `guardians`, `guardian_permissions` (per student, per record type, revocable), `guardian_verifications` (hashed one-time codes), `consent_records` (append-only) |
+| Records | `results`, `fees` (integer cents), `attendance` — all with `published` flag |
+| Information | `faqs` |
+| Conversations | `sessions`, `message_log` |
+| Announcements | `message_templates`, `broadcasts`, `broadcast_recipients` (queued → sending → sent → delivered → read / failed / skipped) |
+| Infrastructure | `webhook_events`, `system_settings` (seeded defaults), `schema_migrations` |
+
+## Phase 1 limitations (intentional)
+
+- The bot router is a placeholder reply.
+- Simulator transcripts are in memory and lost on restart.
+- No admin authentication exists yet; there are no admin routes.
+- Webhook processing is in-process (not a durable queue); a crash between ack and processing loses that event.
+- Meta Cloud API is a stub: no signature verification, handshake or sending.
+- Delivery status updates are parsed but not yet recorded (Phase 5).
+- The Docker image was written but not built in the Phase 1 environment (Docker not installed).
+
+## Roadmap
+
+See README. Each phase is planned, reviewed and approved separately.

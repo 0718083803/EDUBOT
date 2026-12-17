@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: EDUBOT — EduVest School WhatsApp Assistant
+  version: 0.1.0
+  description: |
+    Phase 1 endpoints. Simulator endpoints exist only when WHATSAPP_PROVIDER=simulator.
+    All errors use the Error schema; internal details are never returned.
+servers:
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      summary: Liveness and database check
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: Database unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /webhook:
+    get:
+      summary: Provider subscription handshake
+      description: Meta sends hub.mode, hub.verify_token and hub.challenge (implemented in Phase 7).
+      parameters:
+        - { in: query, name: hub.mode, schema: { type: string } }
+        - { in: query, name: hub.verify_token, schema: { type: string } }
+        - { in: query, name: hub.challenge, schema: { type: string } }
+      responses:
+        '200': { description: Handshake accepted, content: { text/plain: { schema: { type: string } } } }
+        '501': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      summary: Incoming WhatsApp events
+      description: |
+        The raw body is passed unmodified to the active provider. The endpoint acknowledges
+        with 200 and processes messages afterwards. With the simulator provider the body is
+        a SimulatorWebhook; with Meta it is Meta's webhook payload (Phase 7).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulatorWebhook' }
+      responses:
+        '200':
+          description: Accepted
+          content:
+            application/json:
+              schema: { type: object, properties: { received: { type: boolean, const: true } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '501': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /sim/send:
+    post:
+      summary: (Simulator) send a message as a test phone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulatorInbound' }
+      responses:
+        '200':
+          description: Processed through the bot pipeline
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messageId: { type: string }
+                  duplicate: { type: boolean }
+                  replies: { type: integer }
+                  transcript: { type: array, items: { $ref: '#/components/schemas/TranscriptEntry' } }
+        '400': { $ref: '#/components/responses/Error' }
+  /sim/conversations/{phone}:
+    parameters:
+      - in: path
+        name: phone
+        required: true
+        description: E.164 phone number, URL-encoded (e.g. %2B263770000001)
+        schema: { type: string }
+    get:
+      summary: (Simulator) read a transcript
+      responses:
+        '200':
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  transcript: { type: array, items: { $ref: '#/components/schemas/TranscriptEntry' } }
+        '400': { $ref: '#/components/responses/Error' }
+    delete:
+      summary: (Simulator) clear a transcript
+      responses:
+        '204': { description: Cleared }
+        '400': { $ref: '#/components/responses/Error' }
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [not_found, invalid_json, provider_not_configured] }
+            message: { type: string }
+    Health:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        database: { type: string, enum: [ok, unavailable] }
+        provider: { type: string, enum: [simulator, meta] }
+    SimulatorInbound:
+      type: object
+      required: [from]
+      description: Exactly one of text or replyId.
+      properties:
+        id: { type: string, description: Optional message id (duplicates are ignored) }
+        from: { type: string, pattern: '^\+[1-9]\d{7,14}$' }
+        text: { type: string, maxLength: 4096 }
+        replyId: { type: string }
+        replyTitle: { type: string }
+    SimulatorWebhook:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/SimulatorInbound' }
+    TranscriptEntry:
+      type: object
+      properties:
+        direction: { type: string, enum: [inbound, outbound] }
+        at: { type: string, format: date-time }
+        messageId: { type: string }
+        message: { type: object, description: IncomingMessage or OutgoingMessage }

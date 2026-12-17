@@ -1,0 +1,62 @@
+import dotenv from 'dotenv';
+import { createApp } from './app.js';
+import { ConfigError, isMetaConfigured, loadConfig } from './config.js';
+import { openDatabase } from './db/index.js';
+import { runMigrations } from './db/migrate.js';
+import { purgeExpiredData } from './db/retention.js';
+import { createLogger } from './logger.js';
+import { createProvider } from './whatsapp/index.js';
+
+dotenv.config({ quiet: true });
+
+let config;
+try {
+  config = loadConfig();
+} catch (err) {
+  // Config errors list field names only, never values.
+  console.error(err instanceof ConfigError ? err.message : err);
+  process.exit(1);
+}
+
+const logger = createLogger(config.LOG_LEVEL);
+const db = openDatabase(config.DATABASE_PATH);
+
+const migrations = runMigrations(db);
+logger.info({ applied: migrations.applied, upToDate: migrations.skipped.length }, 'database migrations checked');
+
+const provider = createProvider(config);
+if (provider.name === 'meta' && !isMetaConfigured(config)) {
+  logger.warn('WHATSAPP_PROVIDER=meta but Meta credentials are missing; webhook will answer 503');
+}
+
+const runPurge = () => {
+  try {
+    const purged = purgeExpiredData(db, config.MESSAGE_LOG_RETENTION_DAYS);
+    logger.info({ purged }, 'retention purge completed');
+  } catch (err) {
+    logger.error({ err }, 'retention purge failed');
+  }
+};
+runPurge();
+const purgeTimer = setInterval(runPurge, 24 * 60 * 60 * 1000);
+purgeTimer.unref();
+
+const app = createApp({ config, db, provider, logger });
+const server = app.listen(config.PORT, () => {
+  logger.info({ port: config.PORT, provider: provider.name, env: config.NODE_ENV }, 'EDUBOT server started');
+  if (provider.name === 'simulator') {
+    logger.info(`Simulator: http://localhost:${config.PORT}/simulator.html`);
+  }
+});
+
+const shutdown = (signal: string) => {
+  logger.info({ signal }, 'shutting down');
+  clearInterval(purgeTimer);
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+};
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

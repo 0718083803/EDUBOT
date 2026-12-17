@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EDUBOT Simulator — EduVest</title>
+  <link rel="stylesheet" href="/simulator.css" />
+</head>
+<body>
+  <main class="layout">
+    <aside class="panel">
+      <h1>EDUBOT simulator</h1>
+      <p class="muted">Test the EduVest WhatsApp assistant locally. Messages go through the real bot pipeline; nothing is sent to WhatsApp.</p>
+
+      <label for="phone">Chat as phone number</label>
+      <input id="phone" type="tel" value="+263770000001" autocomplete="off" spellcheck="false" />
+      <p class="hint">International format. Use made-up test numbers only.</p>
+
+      <div class="row">
+        <button id="load" type="button" class="secondary">Open chat</button>
+        <button id="clear" type="button" class="secondary">Clear chat</button>
+      </div>
+
+      <p class="notice">Development tool. Never enter real student or parent information.</p>
+    </aside>
+
+    <section class="phone" aria-label="Chat">
+      <header class="chat-header">
+        <div class="avatar" aria-hidden="true">E</div>
+        <div>
+          <div class="chat-title">EduVest School</div>
+          <div class="chat-sub" id="chat-sub">EDUBOT · simulator</div>
+        </div>
+      </header>
+
+      <ol id="messages" class="messages" aria-live="polite"></ol>
+
+      <form id="composer" class="composer">
+        <input id="text" type="text" placeholder="Type a message" autocomplete="off" maxlength="4096" aria-label="Message" />
+        <button type="submit" aria-label="Send">Send</button>
+      </form>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+  </main>
+  <script src="/simulator.js" type="module"></script>
+</body>
+</html>
