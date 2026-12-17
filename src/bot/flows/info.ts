@@ -1,5 +1,5 @@
-import { buttons } from '../messages.js';
-import { BUTTON, nextState, type FlowInput, type FlowOutput } from './types.js';
+import { text } from '../messages.js';
+import { nextState, type FlowInput, type FlowOutput } from './types.js';
 
 /**
  * Informational screens: student records "coming soon", how to use & privacy,
@@ -10,10 +10,9 @@ import { BUTTON, nextState, type FlowInput, type FlowOutput } from './types.js';
 export function studentsSoonFlow(input: FlowInput): FlowOutput {
   return {
     replies: [
-      buttons(
+      text(
         input.msg,
         "*My child's records: coming soon*\n\nResults, fee balances and attendance will be available here soon for registered parents and guardians. Please contact the school office for now.",
-        [BUTTON.contact, BUTTON.mainMenu],
       ),
     ],
     state: nextState(input.state, { screen: 'students' }),
@@ -27,16 +26,16 @@ export function privacyText(retentionDays: number, sessionMinutes: number, schoo
   const minutes = `${sessionMinutes} minute${sessionMinutes === 1 ? '' : 's'}`;
   return [
     '*How to use this service*',
-    '• Tap *Menu* to see topics, then tap a question.',
-    '• Or type a question, e.g. "When does term start?"',
-    '• Type *menu* at any time to start again, or *back* to go back.',
+    '• Just type your question, e.g. "How much are Form 1 fees?"',
+    "• If I'm not sure what you mean, I'll ask. Reply with a number or a few words.",
+    '• Type *menu* to browse topics, or *contact* for the school office.',
     '',
     `Replies are automatic. For anything urgent, contact ${schoolName} directly.`,
     '',
     '*Your privacy*',
     "• We don't store the text of your messages.",
     `• We keep a record that a message was sent or received (date and type), linked to a coded form of your number, for ${days}.`,
-    `• Where you are in the menu is remembered for ${minutes}.`,
+    `• What we were talking about is remembered for ${minutes}, so you can ask follow-up questions.`,
     '• Never send passwords, PINs or bank card details here.',
   ].join('\n');
 }
@@ -44,7 +43,7 @@ export function privacyText(retentionDays: number, sessionMinutes: number, schoo
 export function helpFlow(input: FlowInput): FlowOutput {
   const c = input.content;
   return {
-    replies: [buttons(input.msg, privacyText(c.retentionDays, c.sessionMinutes, c.schoolName), [BUTTON.mainMenu, BUTTON.contact])],
+    replies: [text(input.msg, privacyText(c.retentionDays, c.sessionMinutes, c.schoolName))],
     state: nextState(input.state, { screen: 'help' }),
     outcome: 'help',
   };
@@ -54,10 +53,9 @@ export function helpFlow(input: FlowInput): FlowOutput {
 export function reservedFlow(input: FlowInput): FlowOutput {
   return {
     replies: [
-      buttons(
+      text(
         input.msg,
         `${input.content.schoolName} announcements on WhatsApp haven't started yet. When they do, you'll only get them if you agree to receive them.`,
-        [BUTTON.mainMenu],
       ),
     ],
     state: nextState(input.state, { screen: 'reserved' }),
@@ -68,9 +66,7 @@ export function reservedFlow(input: FlowInput): FlowOutput {
 export function unsupportedFlow(input: FlowInput): FlowOutput {
   return {
     replies: [
-      buttons(input.msg, 'Sorry, I can only read text messages for now. Please type your question, or tap *Main menu*.', [
-        BUTTON.mainMenu,
-      ]),
+      text(input.msg, 'Sorry, I can only read text messages for now. Please type your question.'),
     ],
     state: nextState(input.state, { screen: 'unsupported' }),
     outcome: 'unsupported',

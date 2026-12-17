@@ -82,19 +82,27 @@ describe('pipeline transaction', () => {
     await handleIncoming(d, { id: 'e-2', from: TEST_PHONE, timestamp: '', type: 'text', text: 'menu' });
     expect(JSON.stringify(lastOut(t.provider as SimulatorProvider))).not.toContain('Welcome');
     now = new Date('2026-12-17T11:00:00Z');
-    await handleIncoming(d, { id: 'e-3', from: TEST_PHONE, timestamp: '', type: 'text', text: 'menu' });
+    await handleIncoming(d, { id: 'e-3', from: TEST_PHONE, timestamp: '', type: 'text', text: 'hi' });
     expect(JSON.stringify(lastOut(t.provider as SimulatorProvider))).toContain('Welcome');
   });
 });
 
 describe('end-to-end parent conversation via the simulator API', () => {
-  it('menu → topic → answer, typed question, photo, new conversation', async () => {
+  it('welcome → typed question → optional menu → topic → answer, photo, new conversation', async () => {
     const { app, provider, db } = ctxWithContent();
     const sim = provider as SimulatorProvider;
     const send = (body: object) => request(app).post('/sim/send').send({ from: TEST_PHONE, ...body }).expect(200);
 
     await send({ text: 'Hello' });
     let out = lastOut(sim);
+    expect(out.type).toBe('text');
+    expect(JSON.stringify(out)).toContain("I'm EDUBOT");
+
+    await send({ text: 'how much are school fees' });
+    expect(JSON.stringify(lastOut(sim))).toContain('How much are the school fees?');
+
+    await send({ text: 'menu' });
+    out = lastOut(sim);
     expect(out.type).toBe('list');
     const feesRow = (out as Extract<typeof out, { type: 'list' }>).sections[0]!.rows.find((r) => r.title === 'Fees & payments')!;
 
@@ -102,10 +110,7 @@ describe('end-to-end parent conversation via the simulator API', () => {
     out = lastOut(sim);
     const firstFaq = (out as Extract<typeof out, { type: 'list' }>).sections[0]!.rows[0]!;
     await send({ replyId: firstFaq.id });
-    expect(lastOut(sim).type).toBe('buttons');
-
-    await send({ text: 'how much are school fees' });
-    expect(JSON.stringify(lastOut(sim))).toContain('How much are the school fees?');
+    expect(lastOut(sim).type).toBe('text');
 
     await send({ unsupported: 'image' });
     expect(JSON.stringify(lastOut(sim))).toContain('only read text');
@@ -115,7 +120,7 @@ describe('end-to-end parent conversation via the simulator API', () => {
 
     await request(app).delete(`/sim/conversations/${encodeURIComponent(TEST_PHONE)}`).expect(204);
     expect(db.prepare('SELECT COUNT(*) AS n FROM sessions').get()).toEqual({ n: 0 });
-    await send({ text: 'menu' });
+    await send({ text: 'hi' });
     expect(JSON.stringify(lastOut(sim))).toContain('Welcome');
   });
 

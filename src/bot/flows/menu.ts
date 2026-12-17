@@ -20,16 +20,11 @@ export interface MenuOptions {
 
 export function menuFlow(input: FlowInput, opts: MenuOptions = {}): FlowOutput {
   const { content, msg } = input;
-  const greet = input.isNewSession || !input.state.greeted;
   const parts: string[] = [];
 
+  // The topic list is an optional shortcut (shown when a parent types "menu"); typing a question always works.
   if (opts.notice) parts.push(opts.notice);
-  if (greet) {
-    parts.push(`Hello! 👋 Welcome to the *${content.schoolName}* WhatsApp assistant.`);
-    parts.push('I can help with school information and common questions. Tap *Menu* to choose a topic, or type your question.');
-  } else {
-    parts.push('*Main menu*\nTap *Menu* to choose a topic, or type your question.');
-  }
+  parts.push('*Topics*\nTap *Menu* to browse topics, or just type your question.');
   if (content.isSample) {
     parts.push('⚠️ *Test version:* the information here is SAMPLE content, not official school information.');
   }

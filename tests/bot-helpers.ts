@@ -85,10 +85,11 @@ export function faqIdBySlug(ctx: BotContext, slug: string): number {
 }
 
 /**
- * Starts at the main menu and taps EVERY option on EVERY reachable screen (breadth-first,
- * de-duplicated by screen signature). Every reply must be within WhatsApp limits, every
- * screen must lead back to the main menu, and the SAMPLE warning must be on every reply
- * exactly when sample content is loaded.
+ * Starts at the (optional) topic list and taps EVERY option on EVERY reachable screen
+ * (breadth-first, de-duplicated by screen signature). Every reply must be within WhatsApp
+ * limits; every screen that offers taps must include a way back to the topic list (text-only
+ * screens need none: the parent simply types the next question); and the SAMPLE warning must
+ * be on every reply exactly when sample content is loaded.
  */
 export function crawl(ctx: BotContext) {
   let n = 0;
@@ -100,7 +101,7 @@ export function crawl(ctx: BotContext) {
     });
 
   const start = routeMessage({
-    message: { id: 'start', from: TEST_PHONE, timestamp: '2026-12-17T00:00:00Z', type: 'text', text: 'hi' },
+    message: { id: 'start', from: TEST_PHONE, timestamp: '2026-12-17T00:00:00Z', type: 'text', text: 'menu' },
     session: { state: freshState(), isNew: true },
     content: ctx,
   });
@@ -120,9 +121,9 @@ export function crawl(ctx: BotContext) {
     if (seen.has(key)) continue;
     seen.add(key);
 
-    if (current.state.options.length === 0) deadEnds.push(current.state.screen);
+    const offersTaps = current.state.options.length > 0;
     const reachesMenu = current.state.options.some((o) => o.id === 'menu') || current.state.screen === 'menu';
-    if (!reachesMenu) deadEnds.push(`${current.state.screen} (no Main menu)`);
+    if (offersTaps && !reachesMenu) deadEnds.push(`${current.state.screen} (no Main menu)`);
 
     for (const opt of current.state.options) {
       const next = route({ state: current.state, isNew: false }, opt.id);

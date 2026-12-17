@@ -54,22 +54,49 @@ input route; it does not contain its own bot logic.
 | Immutable event tables have `created_at` only | `consent_records`, `webhook_events`, `message_log`, `audit_log` are append-only |
 | `ON DELETE RESTRICT` everywhere | Records are deactivated/revoked, not hard-deleted, preserving history |
 
-## Conversation engine (Phase 2)
+## Conversation engine
 
-- `routeMessage({ message, session, content })` is pure; each screen lives in `bot/flows/`.
+Text-first (natural-language redesign, after Phase 2): a parent types a question and gets the
+answer, a short clarifying question, or an honest "I don't have that". Menus and buttons are
+optional shortcuts only. No AI: matching is deterministic and every rule below is explainable.
+
+**Order of handling a typed message** (`bot/router.ts`):
+1. Greeting → text welcome (first time) or "Hello again". Reserved words (STOP/START) → notice.
+2. `menu` / `topics` → optional topic list. `back`, `help`, `contact` → those screens.
+3. Student-record request (results, report, marks, attendance, position, balance **plus** my /
+   our / child / son / daughter) → "coming soon". Never searched against FAQs.
+4. A clarification is waiting → the reply ("2", "Form 1", "primary") picks one of the offered
+   answers, unless it reads as a new question (where/what/how…) with a confident answer elsewhere.
+5. Search all FAQs (with the previous topic as context for short follow-ups) →
+   answer / clarify / none. "none" + contact words → contact details.
+6. A conversation that opens with a question gets one welcome line above the answer.
+
+**Search** (`bot/search.ts`): question and FAQ text both go through normalise → `ALIASES`
+(number words, known misspellings) → stopwords → stem (plurals, -ing) → `SYNONYMS`
+(cost/price/tuition → fee, bus/van → transport, address/located → location). Scores: keyword
+phrase +4; per question word its best match: keyword +3, title +2, question/topic +1; typos
+(words ≥5 letters, edit distance 1) half weight.
+
+| Confidence | Rule | Reply |
+|---|---|---|
+| High | top ≥ 3, **more than** 1.5× the runner-up, and it accounts for **more than half** of the question's content words | The answer |
+| Moderate | top ≥ 3 but not high | Clarify: every answer ≥ top ÷ 1.5 (max 5), numbered, in content order |
+| Low | top < 3 | "I don't currently have confirmed information… contact the school on <office phone>" (office only if no phone is set) |
+
+Context: a short follow-up (≤2 content words) that isn't conclusive alone gives FAQs in the
+previous answer's topic +3, but only FAQs that already match a word of the question.
+
+- `routeMessage({ message, session, content })` is pure; each reply type lives in `bot/flows/`.
 - Replies are built only through `bot/messages.ts`, which shortens text to WhatsApp limits and
   adds the SAMPLE footer centrally when `content_is_sample = 1`.
 - After each turn the router records the reply IDs the replies offered (`state.options`).
   **A tap is honoured only if it was offered on the current screen of a live session**
   (`menu` excepted). Expired sessions, old messages, forged IDs and IDs for deactivated
-  content get a fresh main menu.
+  content get a fresh topic list. Typed numbers count only while a clarification is waiting
+  (`state.pending`, FAQ IDs only).
 - **Sessions are navigation state only. They must never be treated as proof of identity or used
   to authorize access to student records.** Phase 3 must verify guardians independently on
   every sensitive request.
-- Search (`bot/search.ts`) scores keyword phrases, keyword words, title and question words. It
-  answers directly only for a clear winner (≥4 and ≥1.5× the runner-up, or the only candidate
-  with a full keyword hit); otherwise it offers "Did you mean". Typo tolerance is limited to
-  words of 5+ letters at half weight.
 - If routing or validation throws, the transaction rolls back completely (no session change,
   no dedupe record, no log row), so a redelivery can be processed.
 
@@ -109,8 +136,9 @@ deactivated, not deleted. `"sample": true` files must use placeholder contacts o
 ## Current limitations (intentional)
 
 - Content is edited as JSON + a command until the Phase 4 dashboard.
-- Search is keyword-based; unusual wording may need extra keywords.
-- Typing option numbers ("1", "2") is not supported; typing an option's title is.
+- Matching is rule-based; unusual wording may need extra keywords or a synonym.
+- Conversation context lasts only as long as the session (default 30 minutes).
+- Typed option numbers work only while a clarification is waiting.
 - English only; no per-phone rate limiting yet (Phase 6).
 - Simulator transcripts are in memory and lost on restart.
 - No admin authentication exists yet; there are no admin routes.

@@ -1,23 +1,34 @@
 import type { BotContext, Faq } from './content.js';
 
 /**
- * Keyword search over FAQs. Pure and deterministic.
+ * Keyword search over FAQs. Pure, deterministic and explainable — no AI.
+ *
+ * Both the question and the FAQ text go through the same steps:
+ *   normalize → ALIASES (number words, known misspellings, spelling variants)
+ *   → drop STOPWORDS → stem (plurals, -ing) → SYNONYMS (e.g. cost / price / tuition → fee)
  *
  * Scoring per FAQ:
- *   +4  each keyword PHRASE (2+ words) found in the query
- *   per distinct query word, its single best match:
+ *   +4  each keyword PHRASE (2+ words) found in the question (or all its content words, any order)
+ *   per distinct question word, its single best match:
  *     +3 keyword word · +2 FAQ title word · +1 question or topic-title word
  *     typo match (words ≥ 5 letters, edit distance 1) counts half
  *
- * Decision (designed to avoid confidently wrong answers):
- *   answer  – top ≥ 4 and ≥ 1.5 × runner-up, OR it is the only candidate and has a full keyword hit (≥ 3)
- *   suggest – otherwise, up to 5 candidates scoring ≥ 1.5 ("Did you mean")
- *   none    – no candidates
+ * Confidence levels (designed to avoid confidently wrong answers):
+ *   HIGH     → answer  – top ≥ 3 (at least one real keyword hit) and > 1.5 × runner-up
+ *                        (generalises Phase 2's "≥ 4 and ≥ 1.5×, or ≥ 3 and the only candidate")
+ *                        and it accounts for MORE than half of the question's content words
+ *   MODERATE → clarify – top ≥ 3 but another answer is too close (or coverage is too low): offer every
+ *                        answer that is "too close to call" (≥ top ÷ 1.5), max 5, in content order
+ *   LOW      → none    – anything weaker: the bot says honestly that it doesn't have that information
+ *
+ * Context (explainable, and only ever re-ranks FAQs that already match the question):
+ *   topicId           – short follow-up ("and for primary?"): FAQs in the previous answer's topic get +3
+ *   pickFromOptions() – a clarification is waiting: "2", "Form 1" or "primary" picks one offered answer
  */
 
 export type SearchResult =
   | { outcome: 'answer'; faq: Faq; score: number }
-  | { outcome: 'suggest'; faqs: Faq[] }
+  | { outcome: 'clarify'; faqs: Faq[]; score: number }
   | { outcome: 'none' };
 
 const STOPWORDS = new Set(
@@ -25,17 +36,55 @@ const STOPWORDS = new Set(
     'a an the is are was were be been am to of in on at for and or but my our your his her their i we you me us he she they ' +
     'do does did can could would should will shall may might must what when where which who whom how why there this that ' +
     'these those it its please hi hello hey about with from by any have has had get got tell know want need like ' +
-    'school eduvest some much many more if so as just also there here thanks thank ok okay'
+    'school eduvest some much many more if so as just also here thanks thank ok okay too kindly pls plz again then ' +
+    'provide provides offer offers give gives available'
   ).split(' '),
 );
 // "much" is a stopword as a single word but still matters inside the phrase "how much".
 
-export const ANSWER_MIN_SCORE = 4;
+/** A direct answer needs at least one real keyword hit (keyword word = 3)… */
+export const ANSWER_MIN_SCORE = 3;
+/** …and must be MORE than this many times the runner-up (an exact 1.5× tie asks instead). */
 export const ANSWER_RATIO = 1.5;
-export const SINGLE_CANDIDATE_MIN = 3;
-export const SUGGEST_MIN_SCORE = 1.5;
-export const MAX_SUGGESTIONS = 5;
+/**
+ * A direct answer must account for at least half of the question's content words, so one
+ * matching keyword can't answer a different question ("pass rate for O level" ≠ "classes we offer").
+ */
+export const MIN_ANSWER_COVERAGE = 0.5; // must be MORE than this
+/** Weakest score that still counts as related at all. */
+export const CANDIDATE_MIN_SCORE = 1.5;
+/** A clarification option needs at least one real keyword match. */
+export const CLARIFY_MIN_SCORE = 3;
+export const MAX_CLARIFY_OPTIONS = 5;
+/** Follow-up bonus for answers in the previous answer's topic. */
+export const TOPIC_BONUS = 3;
+/** A follow-up counts as "short" when it has at most this many content words. */
+export const FOLLOW_UP_MAX_WORDS = 2;
+/** Minimum score for words to pick one of the offered answers of a waiting clarification. */
+export const PICK_MIN_SCORE = 2;
 const TYPO_MIN_LENGTH = 5;
+
+/**
+ * Word replacements applied to question AND FAQ text alike, before anything else.
+ * Small and explicit on purpose: every entry is a deliberate, tested decision.
+ */
+export const ALIASES: Readonly<Record<string, string>> = {
+  // number words → digits ("form one" = "form 1")
+  one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7',
+  // known misspellings of short words (automatic typo matching only covers words of 5+ letters)
+  feez: 'fees', fess: 'fees', fes: 'fees', fies: 'fees', fee: 'fees',
+  unifrom: 'uniform', uniforn: 'uniform', unifom: 'uniform',
+  adress: 'address', addres: 'address', trasport: 'transport', tranport: 'transport',
+  // spelling variants
+  enroll: 'enrol', enrollment: 'enrolment', enrolments: 'enrolment',
+};
+
+/** Content-word synonyms (after stemming), applied to question AND FAQ text alike. */
+export const SYNONYMS: Readonly<Record<string, string>> = {
+  cost: 'fee', price: 'fee', pric: 'fee', charge: 'fee', tuition: 'fee', amount: 'fee',
+  bus: 'transport', van: 'transport', kombi: 'transport', lift: 'transport',
+  located: 'location', address: 'location', direction: 'location',
+};
 
 export function normalizeText(text: string): string {
   return text
@@ -47,18 +96,28 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
+/** normalizeText + ALIASES. Used for phrase matching on both sides. */
+export function searchText(text: string): string {
+  return normalizeText(text)
+    .split(' ')
+    .map((w) => ALIASES[w] ?? w)
+    .join(' ');
+}
+
 export function stem(word: string): string {
+  if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3);
   if (word.length > 4 && /(ses|xes|ches|shes)$/.test(word)) return word.slice(0, -2);
   if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
   return word;
 }
 
-/** Content words of a text: normalized, stopwords removed, simple plurals singularized. */
+/** Content words of a text: normalized, aliased, stopwords removed, stemmed, synonyms applied. */
 export function contentWords(text: string): string[] {
-  return normalizeText(text)
+  return searchText(text)
     .split(' ')
     .filter((w) => w && !STOPWORDS.has(w))
-    .map(stem);
+    .map(stem)
+    .map((w) => SYNONYMS[w] ?? w);
 }
 
 /** Optimal string alignment distance capped at 2 (we only care about ≤ 1). */
@@ -84,6 +143,9 @@ interface FaqIndex {
   keywordWords: Set<string>;
   titleWords: Set<string>;
   otherWords: Set<string>; // question + topic title
+  /** Every word of every keyword, phrases included — used to pick among offered answers. */
+  allKeywordWords: Set<string>;
+  questionWords: Set<string>;
 }
 
 const indexCache = new WeakMap<Faq[], FaqIndex[]>();
@@ -96,7 +158,7 @@ function buildIndex(ctx: BotContext): FaqIndex[] {
     const phrases: FaqIndex['phrases'] = [];
     const keywordWords = new Set<string>();
     for (const k of faq.keywords) {
-      const norm = normalizeText(k);
+      const norm = searchText(k);
       const words = contentWords(k);
       if (norm.includes(' ')) phrases.push({ text: norm, words });
       else words.forEach((w) => keywordWords.add(w));
@@ -107,6 +169,8 @@ function buildIndex(ctx: BotContext): FaqIndex[] {
       keywordWords,
       titleWords: new Set(contentWords(faq.title)),
       otherWords: new Set([...contentWords(faq.question), ...contentWords(catTitle.get(faq.categoryId) ?? '')]),
+      allKeywordWords: new Set([...keywordWords, ...phrases.flatMap((p) => p.words)]),
+      questionWords: new Set(contentWords(faq.question)),
     };
   });
   indexCache.set(ctx.faqs, index);
@@ -121,42 +185,129 @@ function wordScore(word: string, set: Set<string>, weight: number): number {
   return 0;
 }
 
-export function scoreFaq(entry: FaqIndex, normalizedQuery: string, queryWords: string[]): number {
+/** Score, plus how many distinct question words this FAQ accounts for (for the coverage rule). */
+function scoreDetail(entry: FaqIndex, query: string, queryWords: string[]): { score: number; matched: number } {
   let score = 0;
-  const padded = ` ${normalizedQuery} `;
+  const padded = ` ${query} `;
   const qset = new Set(queryWords);
+  const matched = new Set<string>();
   for (const p of entry.phrases) {
     const exact = padded.includes(` ${p.text} `);
     // Phrases with 2+ content words also match when all those words appear in any order.
     const unordered = p.words.length >= 2 && p.words.every((w) => qset.has(w));
-    if (exact || unordered) score += 4;
+    if (exact || unordered) {
+      score += 4;
+      p.words.forEach((w) => qset.has(w) && matched.add(w));
+    }
   }
   for (const word of qset) {
-    score += Math.max(
+    const best = Math.max(
       wordScore(word, entry.keywordWords, 3),
       wordScore(word, entry.titleWords, 2),
       wordScore(word, entry.otherWords, 1),
     );
+    score += best;
+    if (best > 0) matched.add(word);
   }
-  return score;
+  return { score, matched: matched.size };
 }
 
-export function searchFaqs(query: string, ctx: BotContext): SearchResult {
-  const normalized = normalizeText(query);
-  if (!normalized) return { outcome: 'none' };
-  const words = contentWords(query);
-  const scored = buildIndex(ctx)
-    .map((e) => ({ faq: e.faq, score: scoreFaq(e, normalized, words) }))
-    .filter((s) => s.score >= SUGGEST_MIN_SCORE)
-    .sort((a, b) => b.score - a.score);
+export function scoreFaq(entry: FaqIndex, query: string, queryWords: string[]): number {
+  return scoreDetail(entry, query, queryWords).score;
+}
 
+export interface Scored {
+  faq: Faq;
+  score: number;
+  /** Share of the question's content words this FAQ accounts for (0–1). */
+  coverage?: number;
+}
+
+export interface SearchOptions {
+  /** Topic of the previous answer. Used only for short follow-ups that aren't conclusive alone. */
+  topicId?: number;
+}
+
+/** Every FAQ that relates to the query at all (score ≥ CANDIDATE_MIN_SCORE), best first. */
+export function scoreAll(query: string, ctx: BotContext, topicBonusFor?: number): Scored[] {
+  const text = searchText(query);
+  if (!text) return [];
+  const words = contentWords(query);
+  const distinct = new Set(words).size;
+  return buildIndex(ctx)
+    .map((e) => {
+      const d = scoreDetail(e, text, words);
+      let score = d.score;
+      if (topicBonusFor !== undefined && score > 0 && e.faq.categoryId === topicBonusFor) score += TOPIC_BONUS;
+      // A question made only of stopwords ("Where is the school?") can only match through an exact phrase.
+      return { faq: e.faq, score, coverage: distinct ? d.matched / distinct : 1 };
+    })
+    .filter((s) => s.score >= CANDIDATE_MIN_SCORE)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Applies the three confidence levels to a ranked list. */
+export function decide(scored: Scored[], ctx: BotContext): SearchResult {
   const top = scored[0];
   if (!top) return { outcome: 'none' };
   const second = scored[1]?.score ?? 0;
 
-  const clearWinner = top.score >= ANSWER_MIN_SCORE && top.score >= ANSWER_RATIO * second;
-  const onlyCandidate = scored.length === 1 && top.score >= SINGLE_CANDIDATE_MIN;
-  if (clearWinner || onlyCandidate) return { outcome: 'answer', faq: top.faq, score: top.score };
+  if (top.score < CLARIFY_MIN_SCORE) return { outcome: 'none' };
+  const covered = (top.coverage ?? 1) > MIN_ANSWER_COVERAGE;
+  if (covered && top.score >= ANSWER_MIN_SCORE && top.score > ANSWER_RATIO * second) {
+    return { outcome: 'answer', faq: top.faq, score: top.score };
+  }
 
-  return { outcome: 'suggest', faqs: scored.slice(0, MAX_SUGGESTIONS).map((s) => s.faq) };
+  const order = new Map(ctx.faqs.map((f, i) => [f.id, i]));
+  const faqs = scored
+    .filter((s) => s.score >= top.score / ANSWER_RATIO)
+    .slice(0, MAX_CLARIFY_OPTIONS)
+    .map((s) => s.faq)
+    .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+  return { outcome: 'clarify', faqs, score: top.score };
+}
+
+export function searchFaqs(query: string, ctx: BotContext, opts: SearchOptions = {}): SearchResult {
+  const alone = decide(scoreAll(query, ctx), ctx);
+  if (alone.outcome === 'answer' || opts.topicId === undefined) return alone;
+  const words = contentWords(query);
+  if (words.length === 0 || words.length > FOLLOW_UP_MAX_WORDS) return alone;
+  const withContext = decide(scoreAll(query, ctx, opts.topicId), ctx);
+  return withContext.outcome === 'answer' ? withContext : alone;
+}
+
+/**
+ * A clarification is waiting with these offered answers: does the reply pick one of them?
+ * Accepts the option number ("2") or words that clearly favour one option ("Form 1", "primary").
+ */
+export function pickFromOptions(reply: string, ctx: BotContext, offered: number[]): Scored | null {
+  const n = normalizeText(reply);
+  if (/^[1-9]$/.test(n)) {
+    const id = offered[Number(n) - 1];
+    const faq = id === undefined ? undefined : ctx.faqs.find((f) => f.id === id);
+    return faq ? { faq, score: Number.POSITIVE_INFINITY } : null;
+  }
+  // Only the offered answers compete, so any word that appears in one option's keywords
+  // (phrases included) or title counts 2, a question word 1.
+  const words = new Set(contentWords(reply));
+  const ranked = buildIndex(ctx)
+    .filter((e) => offered.includes(e.faq.id))
+    .map((e) => {
+      let score = 0;
+      for (const w of words) {
+        score += Math.max(wordScore(w, e.allKeywordWords, 2), wordScore(w, e.titleWords, 2), wordScore(w, e.questionWords, 1));
+      }
+      return { faq: e.faq, score };
+    })
+    .sort((a, b) => b.score - a.score);
+  const top = ranked[0];
+  if (!top || top.score < PICK_MIN_SCORE) return null;
+  return top.score >= ANSWER_RATIO * (ranked[1]?.score ?? 0) ? top : null;
+}
+
+/** Words that make a message read as a new, complete question rather than a short reply. */
+const QUESTION_WORDS = new Set('where when what how who which why do does is are can could will should'.split(' '));
+
+export function looksLikeQuestion(text: string): boolean {
+  return normalizeText(text).split(' ').some((w) => QUESTION_WORDS.has(w));
 }

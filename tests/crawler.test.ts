@@ -20,7 +20,7 @@ describe('conversation crawler', () => {
     }
 
     // Every FAQ answer screen was reached.
-    const answered = new Set(allReplies.flatMap((r) => (r.type === 'buttons' ? [r.body] : [])));
+    const answered = new Set(allReplies.flatMap((r) => (r.type === 'text' ? [r.text] : [])));
     for (const faq of ctx.faqs) expect([...answered].some((b) => b.includes(faq.question))).toBe(true);
   });
 

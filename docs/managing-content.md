@@ -157,6 +157,20 @@ Parents often type instead of tapping. EDUBOT matches their words against each F
 - Add the exact words parents use, from WhatsApp chats or the usability test.
 - Avoid putting a very general word (e.g. `"results"`) on an unrelated answer.
 
+EDUBOT also understands some words for you, in code (`src/bot/search.ts`), so you don't need to
+add them as keywords:
+
+- **Number words:** "form one" = "form 1"
+- **Cost words:** cost, price, charges, tuition and amount all mean **fees**
+- **Transport words:** bus, van, kombi and lift all mean **transport**
+- **Location words:** address, located and directions all mean **location**
+- **Common misspellings:** feez, unifrom, adress, trasport…
+
+When a question matches several answers about equally well, parents get a short numbered
+question ("Which of these are you asking about? 1. … 2. …"). They reply with a number or a few
+words. The option names come from each FAQ's `title`, so keep titles short and distinct:
+"Form 1 fees (2027)" and "Primary fees (2027)", not "Fees" twice.
+
 After changing keywords, run `npm test`. The file `tests/school-content.test.ts` lists questions
 and the answer each must reach. Add your own lines there for important questions.
 

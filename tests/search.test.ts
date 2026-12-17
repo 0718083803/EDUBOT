@@ -14,14 +14,15 @@ const slugOf = (q: string) => {
 };
 const suggestions = (q: string) => {
   const r = searchFaqs(q, ctx);
-  return r.outcome === 'suggest' ? r.faqs.map((f) => f.slug) : [];
+  return r.outcome === 'clarify' ? r.faqs.map((f) => f.slug) : [];
 };
 
 describe('text normalisation', () => {
   it('lower-cases, strips punctuation/accents and drops stopwords', () => {
     expect(normalizeText('  Hélló!!  WHAT’s up? ')).toBe('hello whats up');
     expect(contentWords('How much are the school fees?')).toEqual(['fee']);
-    expect(contentWords('Buses and uniforms')).toEqual(['bus', 'uniform']);
+    expect(contentWords('Buses and uniforms')).toEqual(['transport', 'uniform']); // bus → transport (synonym)
+    expect(contentWords('How much is Form One?')).toEqual(['form', '1']);
   });
 
   it('edit distance handles substitutions and transpositions', () => {
@@ -54,18 +55,18 @@ describe('direct answers for clear questions', () => {
 });
 
 describe('overlapping questions never get a guessed answer', () => {
-  it('bare "school fees" asks which fee question was meant', () => {
-    expect(slugOf('school fees')).toBe('suggest');
+  it('bare "school fees" asks which fee question was meant (clarify)', () => {
+    expect(slugOf('school fees')).toBe('clarify');
     expect(suggestions('school fees')).toEqual(expect.arrayContaining(['fees-amount', 'fees-due', 'fees-pay']));
   });
 
   it('"pay fees" (amount? when? how?) asks rather than guesses', () => {
-    expect(slugOf('pay fees')).toBe('suggest');
+    expect(slugOf('pay fees')).toBe('clarify');
     expect(suggestions('pay fees')).toEqual(expect.arrayContaining(['fees-pay', 'fees-due']));
   });
 
   it('"when does school start" could mean term dates or daily hours', () => {
-    expect(slugOf('when does school start')).toBe('suggest');
+    expect(slugOf('when does school start')).toBe('clarify');
     expect(suggestions('when does school start')).toEqual(expect.arrayContaining(['terms-dates', 'day-times']));
   });
 
@@ -77,7 +78,7 @@ describe('overlapping questions never get a guessed answer', () => {
 
 describe('typos and short words', () => {
   it('a typo in a long word suggests, but never answers directly', () => {
-    expect(slugOf('unifrom')).toBe('suggest');
+    expect(slugOf('unifrom')).toBe('clarify');
     expect(suggestions('unifrom')).toContain('uniform-list');
   });
 

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DB } from '../db/index.js';
 
 /**
- * Conversation sessions: where a user is in the menus, nothing more.
+ * Conversation sessions: where a user is in the conversation, nothing more.
  *
  * ⚠️ A session is NAVIGATION STATE ONLY. It must never be used as proof of identity or to
  * authorize access to student records (Phase 3 must verify guardians separately).
@@ -10,7 +10,7 @@ import type { DB } from '../db/index.js';
  */
 
 export const SCREENS = [
-  'none', 'menu', 'topics', 'category', 'faq', 'suggest', 'contact', 'students', 'help', 'fallback', 'reserved', 'unsupported',
+  'none', 'welcome', 'menu', 'topics', 'category', 'faq', 'clarify', 'contact', 'students', 'help', 'fallback', 'reserved', 'unsupported',
 ] as const;
 export type Screen = (typeof SCREENS)[number];
 
@@ -22,6 +22,8 @@ export const sessionStateSchema = z.object({
   categoryId: z.number().int().positive().optional(),
   faqId: z.number().int().positive().optional(),
   page: z.number().int().positive().optional(),
+  /** A clarification is waiting: the FAQ IDs offered, in the order they were numbered. IDs only, never text. */
+  pending: z.array(z.number().int().positive()).max(5).optional(),
   /** Reply IDs offered on the current screen — the only taps that will be honoured. */
   options: z.array(optionSchema).max(13),
   /** Consecutive "couldn't find an answer" replies. */

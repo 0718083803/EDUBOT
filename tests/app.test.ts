@@ -39,8 +39,8 @@ describe('simulator round-trip through the shared pipeline', () => {
     expect(res.body).toMatchObject({ duplicate: false, replies: 1 });
     const transcript = res.body.transcript as TranscriptEntry[];
     expect(transcript[0]).toMatchObject({ direction: 'inbound', message: { type: 'text', text: 'Hello' } });
-    expect(transcript[1]).toMatchObject({ direction: 'outbound', message: { to: TEST_PHONE, type: 'list' } });
-    expect((transcript[1]?.message as { body: string }).body).toContain('EduVest');
+    expect(transcript[1]).toMatchObject({ direction: 'outbound', message: { to: TEST_PHONE, type: 'text' } });
+    expect((transcript[1]?.message as { text: string }).text).toContain('EduVest');
 
     // Pipeline side effects: dedupe record + metadata-only log (hashed phone).
     expect(db.prepare('SELECT COUNT(*) AS n FROM webhook_events').get()).toEqual({ n: 1 });

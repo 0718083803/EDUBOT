@@ -1,5 +1,5 @@
-import { buttons } from '../messages.js';
-import { BUTTON, nextState, type FlowInput, type FlowOutput } from './types.js';
+import { text } from '../messages.js';
+import { nextState, type FlowInput, type FlowOutput } from './types.js';
 
 export const NO_CONTACT_DETAILS = "Contact details aren't available on WhatsApp yet. Please visit the school office.";
 export const SAMPLE_CONTACT_WARNING = '⚠️ *SAMPLE contact details. These are not real, do not use them.*';
@@ -28,7 +28,7 @@ export function contactFlow(input: FlowInput): FlowOutput {
     ].join('\n\n');
   }
   return {
-    replies: [buttons(input.msg, body, [BUTTON.mainMenu])],
+    replies: [text(input.msg, body)],
     state: nextState(input.state, { screen: 'contact' }),
     outcome: lines.length === 0 ? 'contact:empty' : 'contact',
   };

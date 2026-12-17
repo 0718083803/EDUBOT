@@ -62,8 +62,8 @@ describe("the knowledge base's own sample questions (section 10)", () => {
     const c = new Conversation(ctx);
     c.say('How do I contact you?');
     expect(c.last.trace.screen).toBe('contact');
-    expect(bodyOf(c.last.replies[0])).toContain('0773 862 048');
-    expect(bodyOf(c.last.replies[0])).toContain('eduvestlearning@gmail.com');
+    expect(bodyOf(c.last.replies.at(-1))).toContain('0773 862 048');
+    expect(bodyOf(c.last.replies.at(-1))).toContain('eduvestlearning@gmail.com');
   });
 });
 
@@ -85,7 +85,7 @@ describe('other common parent questions', () => {
   });
 
   it('bare "fees" asks which fees, rather than guessing', () => {
-    expect(slugOf('fees')).toBe('suggest');
+    expect(slugOf('fees')).toBe('clarify');
   });
 
   it('asking for a child\'s results gives the coming-soon notice, not a sport answer', () => {

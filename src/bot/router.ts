@@ -3,20 +3,24 @@ import type { BotContext } from './content.js';
 import { answerFlow } from './flows/answer.js';
 import { categoryFlow } from './flows/category.js';
 import { contactFlow } from './flows/contact.js';
-import { fallbackFlow } from './flows/fallback.js';
+import { clarifyFlow } from './flows/clarify.js';
+import { fallbackFlow, typeQuestionFlow } from './flows/fallback.js';
 import { helpFlow, reservedFlow, studentsSoonFlow, unsupportedFlow } from './flows/info.js';
 import { menuFlow } from './flows/menu.js';
-import { suggestFlow } from './flows/suggest.js';
 import { topicsFlow } from './flows/topics.js';
 import type { FlowInput, FlowOutput } from './flows/types.js';
 import { parseReplyId, type ReplyAction } from './ids.js';
-import { optionsOf } from './messages.js';
-import { contentWords, normalizeText, searchFaqs } from './search.js';
+import { welcomeFlow, welcomeLine } from './flows/welcome.js';
+import { optionsOf, text } from './messages.js';
+import { contentWords, looksLikeQuestion, normalizeText, pickFromOptions, searchFaqs } from './search.js';
 import type { LoadedSession, SessionState } from './session.js';
 
 /**
  * Decides how to reply to one incoming message. PURE: no I/O, no clock, no provider calls.
  * The pipeline loads the session and content, calls this, then persists and sends.
+ *
+ * Text-first: a parent types a question and gets the answer, a short clarifying question, or an
+ * honest "I don't have that" — never a required menu. Taps are optional shortcuts.
  */
 
 export interface RouteInput {
@@ -39,15 +43,19 @@ export const STALE_OPTION_NOTICE = 'That option is no longer available. Here is 
 const word = (list: string) => new Set(list.split('|'));
 const GREETINGS = word(
   'hi|hie|hello|hallo|helo|hey|heya|good morning|good afternoon|good evening|morning|afternoon|evening|' +
-    'menu|main menu|home|0|restart|start over|mhoro|mhoroi|salibonani|sawubona',
+    'mhoro|mhoroi|salibonani|sawubona|restart|start over',
 );
+/** Shows the optional topic list. */
+const MENU = word('menu|main menu|home|0|topics|list|options|browse');
 const BACK = word('back|go back|previous');
 const HELP = word('help|how to use|privacy|info|instructions');
 const CONTACT = word('contact|contact office|contact the office|office|phone|call|telephone|email|phone number');
 /** Reserved for announcement consent in Phase 5 — never searched. */
 const RESERVED = word('stop|start|unsubscribe|subscribe|opt out|opt in|stop all|cancel');
-/** Words that ask for student records (Phase 3) when no FAQ matches. */
-const STUDENT_RECORD_WORDS = new Set(['result', 'report', 'mark', 'attendance', 'grade', 'position']);
+/** Words that ask for a learner's own records (Phase 3). */
+const STUDENT_RECORD_WORDS = new Set(['result', 'report', 'mark', 'attendance', 'grade', 'position', 'balance']);
+/** Words that make a record word personal ("MY child's results", "our son's report"). */
+const PERSONAL_WORDS = new Set(['my', 'our', 'child', 'childs', 'children', 'son', 'sons', 'daughter', 'daughters', 'kid', 'kids']);
 /** Words asking how to reach the school ("how do I contact you?") when no FAQ matches. */
 const CONTACT_WORDS = new Set(['contact', 'reach', 'email', 'call', 'phone', 'telephone', 'office', 'whatsapp', 'talk', 'speak']);
 
@@ -58,33 +66,63 @@ export const routeMessage: Router = ({ message, session, content }) => {
     state: session.state,
     isNewSession: session.isNew,
   };
-  return finish(dispatch(input, message));
+  const out = dispatch(input, message);
+  // A conversation that opens with a question (not "hi") gets the welcome line once, above the reply.
+  if (message.type === 'text' && (input.isNewSession || !input.state.greeted) && !out.outcome.startsWith('welcome')) {
+    out.replies.unshift(text(input.msg, welcomeLine(content.schoolName)));
+  }
+  out.state = { ...out.state, greeted: true };
+  return finish(out);
 };
+
+/** "my child's results" → records notice; "sports results" or "grade 1 enrolment" → normal search. */
+function asksForStudentRecords(typed: string): boolean {
+  const tokens = typed.split(' ');
+  const record = contentWords(typed).some((w) => STUDENT_RECORD_WORDS.has(w) && w !== 'grade');
+  return record && tokens.some((t) => PERSONAL_WORDS.has(t));
+}
 
 function dispatch(input: FlowInput, message: IncomingMessage): FlowOutput {
   if (message.type === 'unsupported') return unsupportedFlow(input);
   if (message.type === 'interactive') return handleTap(input, message.replyId);
 
-  const typed = normalizeText(message.text ?? '');
-  if (!typed || GREETINGS.has(typed)) return menuFlow(input);
+  const raw = message.text ?? '';
+  const typed = normalizeText(raw);
+  if (!typed || GREETINGS.has(typed)) return welcomeFlow(input);
   if (RESERVED.has(typed)) return reservedFlow(input);
+  if (MENU.has(typed)) return menuFlow(input);
   if (BACK.has(typed)) return backFlow(input);
   if (HELP.has(typed)) return helpFlow(input);
   if (CONTACT.has(typed)) return contactFlow(input);
+  // Student records are never answered from FAQs (Phase 3 will verify guardians first).
+  if (asksForStudentRecords(typed)) return { ...studentsSoonFlow(input), outcome: 'search:students' };
+
+  const topicId = input.isNewSession ? undefined : input.state.categoryId;
+  const result = searchFaqs(raw, input.content, topicId ? { topicId } : {});
+
+  // A clarification is waiting: "2", "Form 1" or "primary" picks one of the offered answers —
+  // unless the parent has moved on: the message reads as a new question (where / what / how…)
+  // AND it has a confident answer outside the options offered.
+  const pending = !input.isNewSession && input.state.screen === 'clarify' ? (input.state.pending ?? []) : [];
+  if (pending.length) {
+    const pick = pickFromOptions(raw, input.content, pending);
+    const movedOn = result.outcome === 'answer' && !pending.includes(result.faq.id) && looksLikeQuestion(raw);
+    if (pick && !movedOn) return answerFlow(input, pick.faq.id, 'clarify:answer') ?? fallbackFlow(input);
+  }
 
   // Parents sometimes type an option's title instead of tapping it.
   if (!input.isNewSession) {
     const typedOption = input.state.options.find((o) => normalizeText(o.title) === typed);
     if (typedOption) return handleTap(input, typedOption.id);
   }
+  if (/^[1-9]$/.test(typed)) return typeQuestionFlow(input);
 
-  const result = searchFaqs(message.text ?? '', input.content);
   if (result.outcome === 'answer') return answerFlow(input, result.faq.id, 'search:answer') ?? fallbackFlow(input);
-  if (result.outcome === 'suggest') return { ...suggestFlow(input, result.faqs), outcome: 'search:suggest' };
-  if (contentWords(message.text ?? '').some((w) => STUDENT_RECORD_WORDS.has(w))) {
+  if (result.outcome === 'clarify') return { ...clarifyFlow(input, result.faqs), outcome: 'search:clarify' };
+  if (contentWords(raw).some((w) => STUDENT_RECORD_WORDS.has(w) && w !== 'grade')) {
     return { ...studentsSoonFlow(input), outcome: 'search:students' };
   }
-  if (contentWords(message.text ?? '').some((w) => CONTACT_WORDS.has(w))) {
+  if (contentWords(raw).some((w) => CONTACT_WORDS.has(w))) {
     return { ...contactFlow(input), outcome: 'search:contact' };
   }
   return fallbackFlow(input);

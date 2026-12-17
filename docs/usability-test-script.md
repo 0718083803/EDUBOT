@@ -14,22 +14,22 @@ Run this with 3–5 staff members who were not involved in building EDUBOT, befo
    > bot, not you."
 4. **Do not help, hint or explain.** If they are stuck for 2 minutes, note it and move to the next task.
 
-The content is **sample content**, so answers are made up. That's expected. We are testing whether
-people can *find* things, not whether the facts are right.
+EDUBOT now uses the school's real information. Testers should **type** their questions, as they
+would on WhatsApp. Nobody needs to use a menu.
 
 ## Tasks (give one at a time)
 
 | # | Task | Success looks like |
 |---|---|---|
-| 1 | Start a chat with the school. | Sends any greeting; sees the menu |
-| 2 | Find out how much school fees are. | Reaches the "Fee amounts" answer |
-| 3 | Find out **when** the fees must be paid. | Reaches "Fee due dates" (not the amount) |
-| 4 | Find out when next term starts. | Reaches "Term dates 2027" |
-| 5 | Find the school office phone number. | Reaches the contact screen |
-| 6 | Your child is sick today. Find out what to do. | Reaches "Reporting an absence" |
-| 7 | Check your child's exam results. | Understands that this is "coming soon" and to contact the office |
-| 8 | Ask any question of your own, in your own words. | Note the exact words and what happened |
-| 9 | Find out what the school keeps about your messages. | Reaches "How to use & privacy" |
+| 1 | Start a chat with the school. | Sends any greeting; gets the welcome text |
+| 2 | Find out how much school fees are. | Gets a short "which fees?" question, answers it, gets the fees |
+| 3 | Find out the Form 1 fees for 2027. | Gets the Form 1 fees answer directly |
+| 4 | Now find out the primary school fees, **without starting again**. | Gets primary fees (e.g. by typing "and for primary?") |
+| 5 | Find out how to enrol a child. | Reaches "How to enrol" |
+| 6 | Find out where the school is. | Gets the campus addresses |
+| 7 | Find out the 2027 term dates. | Is told honestly they aren't confirmed yet, with the school number |
+| 8 | Check your child's exam results. | Understands that this is "coming soon" and to contact the office |
+| 9 | Ask any question of your own, in your own words. | Note the exact words and what happened |
 
 ## Observation sheet (one per tester)
 
@@ -48,12 +48,11 @@ Tester role (e.g. teacher, bursar, receptionist): ________  Uses WhatsApp daily?
 | 9 | | | | |
 
 **Things to watch for**
-- Did they notice the **☰ Menu** button, or did they only type?
-- Did they understand the ⚠️ SAMPLE warning?
+- Did they type naturally, or look for a menu?
 - Did any typed question get a wrong or confusing answer? (Write down the exact words: they
   become new keywords in the content file.)
-- Did "Did you mean…?" help or confuse them?
-- Did anyone get stuck with no way back to the menu?
+- When the bot asked "Which of these…?", did they understand they could type a number or words?
+- Did anyone get stuck, or have to start again?
 
 ## Debrief questions (2 minutes)
 

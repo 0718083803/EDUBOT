@@ -85,18 +85,25 @@ information: [docs/managing-content.md](docs/managing-content.md).** In short: e
 
 ## How the conversation works
 
-| Screen | Reached by | Options |
-| --- | --- | --- |
-| Main menu (greets in a new conversation) | "hi", "menu", any stale tap | Topics · Contact the office · My child's records (coming soon) · How to use & privacy |
-| Topic | tapping a topic | Its questions (paged after 9) · Main menu |
-| Answer | tapping a question, or a typed question with one clear match | More on this topic · Main menu · Contact office |
-| Did you mean | a typed question matching several answers | The matches · Main menu |
-| Contact | "contact", "office", "phone" | Main menu |
-| Fallback | no match | Main menu · Contact office (firmer after 2 misses) |
+**Parents just type their question.** No menu is needed for ordinary school information.
 
-Typing `back` goes up one level. `STOP`/`START` are reserved for announcement consent (Phase 5).
-Photos and voice notes get a "text only" notice. Taps are only honoured if they were offered on the
-current screen; anything else returns a fresh main menu.
+| Parent types | EDUBOT replies |
+| --- | --- |
+| "hi" (new conversation) | Text welcome: *"Welcome to EduVest. I'm EDUBOT… How can I help you?"* No menu |
+| A clear question ("Form 1 fees for 2027?") | The answer, as plain text |
+| An ambiguous question ("How much are the fees?") | A short numbered question: *"Which of these are you asking about? 1. Form 1 fees (2027) 2. Primary fees (2027)…"* |
+| The reply ("Form 1", "primary", "2") | The chosen answer |
+| A follow-up ("and for primary?") | Answered using the previous topic |
+| Something the school hasn't confirmed | *"I don't currently have confirmed information about that on WhatsApp. Please contact the school on …"* |
+| "my child's results" | Student records are coming soon (Phase 3); never answered from FAQs |
+| "contact" / "how do I contact the school?" | Office contact details |
+| "menu" / "topics" | *Optional* topic list to browse (tap shortcuts) |
+| "help" | How to use the service, and the privacy notice |
+
+`STOP`/`START` are reserved for announcement consent (Phase 5). Photos and voice notes get a
+"text only" notice. Taps are optional shortcuts and are only honoured if they were offered on the
+current screen; anything else returns a fresh topic list. How the matching works:
+[docs/architecture.md](docs/architecture.md#conversation-engine).
 
 ## Project layout
 
@@ -113,7 +120,7 @@ src/
   whatsapp/            provider interface, simulator, Meta Cloud API stub
   bot/pipeline.ts      the single path for every incoming message (transaction, then send)
   bot/router.ts        pure conversation router
-  bot/flows/           one screen per file: menu, topics, category, answer, suggest, contact, info, fallback
+  bot/flows/           one reply type per file: welcome, answer, clarify, fallback, contact, info, menu, topics, category
   bot/search.ts        keyword search over FAQs
   bot/session.ts       navigation state (never authorization)
   bot/messages.ts      message builders: WhatsApp limits + SAMPLE warning
@@ -160,7 +167,7 @@ Cyber and Data Protection Act and POTRAZ regulations (SI 155 of 2024).
 - `message_log` stores metadata only, with phone numbers as keyed hashes, and is purged after
   `MESSAGE_LOG_RETENTION_DAYS`. Expired sessions are purged too.
 - Student records are only shown to the bot once `published = 1` (Phase 3).
-- Sessions hold menu position only, never message text, and are **never** used as proof of identity.
+- Sessions hold conversation position only (screen, last topic, IDs of offered answers), never message text, and are **never** used as proof of identity.
 - The privacy screen is generated from the real retention and session settings.
 
 See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
