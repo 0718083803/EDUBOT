@@ -2,6 +2,7 @@ import type { ListRow } from '../../whatsapp/types.js';
 import type { Faq } from '../content.js';
 import { ids } from '../ids.js';
 import { list } from '../messages.js';
+import { contactPhrase } from './fallback.js';
 import { nextState, type FlowInput, type FlowOutput } from './types.js';
 
 /**
@@ -14,7 +15,7 @@ export function clarifyFlow(input: FlowInput, faqs: Faq[]): FlowOutput {
   const numbered = options.map((f, i) => `${i + 1}. ${f.title}`).join('\n');
   const body =
     options.length === 1
-      ? `I'm not completely sure. Did you mean:\n${numbered}\n\nReply *1* for this answer, or ask your question in different words.`
+      ? `I'm not sure I have confirmed information about exactly that. The closest answer I have is:\n${numbered}\n\nReply *1* to see it, or ask in different words. ${contactPhrase(input.content)}`
       : `Which of these are you asking about?\n${numbered}\n\nReply with a number or a few words, e.g. "${options.length > 1 ? 2 : 1}". You can also ask something else.`;
   const rows: ListRow[] = options.map((f) => ({ id: ids.faq(f.id), title: f.title, description: f.question }));
   rows.push({ id: ids.menu(), title: 'Main menu' });

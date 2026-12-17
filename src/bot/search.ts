@@ -18,11 +18,15 @@ import type { BotContext, Faq } from './content.js';
  *                        (generalises Phase 2's "≥ 4 and ≥ 1.5×, or ≥ 3 and the only candidate")
  *                        and it accounts for MORE than half of the question's content words
  *   MODERATE → clarify – top ≥ 3 but another answer is too close (or coverage is too low): offer every
- *                        answer that is "too close to call" (≥ top ÷ 1.5), max 5, in content order
- *   LOW      → none    – anything weaker: the bot says honestly that it doesn't have that information
+ *                        answer that is "too close to call" (≥ top ÷ 1.5), max 5, in content order —
+ *                        kept to the best match's topic when that topic has 2+ of them
+ *   LOW      → none    – anything weaker, or the best match covers half or less of the question's
+ *                        content words ("how much is a loaf of bread" must not offer school fees):
+ *                        the bot says honestly that it doesn't have that information
  *
  * Context (explainable, and only ever re-ranks FAQs that already match the question):
- *   topicId           – short follow-up ("and for primary?"): FAQs in the previous answer's topic get +3
+ *   topicId           – short follow-up ("and for primary?"): FAQs in the previous answer's topic get +3,
+ *                       but context may only pick one of the answers the question alone would offer
  *   pickFromOptions() – a clarification is waiting: "2", "Form 1" or "primary" picks one offered answer
  */
 
@@ -37,7 +41,9 @@ const STOPWORDS = new Set(
     'do does did can could would should will shall may might must what when where which who whom how why there this that ' +
     'these those it its please hi hello hey about with from by any have has had get got tell know want need like ' +
     'school eduvest some much many more if so as just also here thanks thank ok okay too kindly pls plz again then ' +
-    'provide provides offer offers give gives available'
+    'provide provides offer offers give gives available ' +
+    // family words say who is asking, not what about ("fees for my daughter")
+    'child childs children son sons daughter daughters kid kids'
   ).split(' '),
 );
 // "much" is a stopword as a single word but still matters inside the phrase "how much".
@@ -47,8 +53,9 @@ export const ANSWER_MIN_SCORE = 3;
 /** …and must be MORE than this many times the runner-up (an exact 1.5× tie asks instead). */
 export const ANSWER_RATIO = 1.5;
 /**
- * A direct answer must account for at least half of the question's content words, so one
- * matching keyword can't answer a different question ("pass rate for O level" ≠ "classes we offer").
+ * The best match must account for MORE than half of the question's content words — for a direct
+ * answer AND for a clarification — so one matching keyword can't answer (or suggest answers to) a
+ * different question ("pass rate for O level" ≠ "classes we offer").
  */
 export const MIN_ANSWER_COVERAGE = 0.5; // must be MORE than this
 /** Weakest score that still counts as related at all. */
@@ -84,7 +91,11 @@ export const SYNONYMS: Readonly<Record<string, string>> = {
   cost: 'fee', price: 'fee', pric: 'fee', charge: 'fee', tuition: 'fee', amount: 'fee',
   bus: 'transport', van: 'transport', kombi: 'transport', lift: 'transport',
   located: 'location', address: 'location', direction: 'location',
+  start: 'open', begin: 'open', commence: 'open',
 };
+
+/** "how much …" asks about cost, so it also counts as the word "fee" (question and FAQ alike). */
+const COST_PHRASE = / how much /;
 
 export function normalizeText(text: string): string {
   return text
@@ -113,11 +124,14 @@ export function stem(word: string): string {
 
 /** Content words of a text: normalized, aliased, stopwords removed, stemmed, synonyms applied. */
 export function contentWords(text: string): string[] {
-  return searchText(text)
+  const t = searchText(text);
+  const words = t
     .split(' ')
     .filter((w) => w && !STOPWORDS.has(w))
     .map(stem)
     .map((w) => SYNONYMS[w] ?? w);
+  if (COST_PHRASE.test(` ${t} `) && !words.includes('fee')) words.push('fee');
+  return words;
 }
 
 /** Optimal string alignment distance capped at 2 (we only care about ≤ 1). */
@@ -252,17 +266,19 @@ export function decide(scored: Scored[], ctx: BotContext): SearchResult {
   if (!top) return { outcome: 'none' };
   const second = scored[1]?.score ?? 0;
 
-  if (top.score < CLARIFY_MIN_SCORE) return { outcome: 'none' };
-  const covered = (top.coverage ?? 1) > MIN_ANSWER_COVERAGE;
-  if (covered && top.score >= ANSWER_MIN_SCORE && top.score > ANSWER_RATIO * second) {
+  // Too weak, or the best match explains too little of the question → honest "don't have that".
+  if (top.score < CLARIFY_MIN_SCORE || (top.coverage ?? 1) <= MIN_ANSWER_COVERAGE) return { outcome: 'none' };
+  if (top.score >= ANSWER_MIN_SCORE && top.score > ANSWER_RATIO * second) {
     return { outcome: 'answer', faq: top.faq, score: top.score };
   }
 
   const order = new Map(ctx.faqs.map((f, i) => [f.id, i]));
-  const faqs = scored
-    .filter((s) => s.score >= top.score / ANSWER_RATIO)
+  const close = scored.filter((s) => s.score >= top.score / ANSWER_RATIO).map((s) => s.faq);
+  // Stay on the best match's topic when it offers a real choice ("school fees" → fee answers only,
+  // not uniform prices); otherwise the question really spans topics, so offer them all.
+  const sameTopic = close.filter((f) => f.categoryId === top.faq.categoryId);
+  const faqs = (sameTopic.length >= 2 ? sameTopic : close)
     .slice(0, MAX_CLARIFY_OPTIONS)
-    .map((s) => s.faq)
     .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
   return { outcome: 'clarify', faqs, score: top.score };
 }
@@ -272,8 +288,12 @@ export function searchFaqs(query: string, ctx: BotContext, opts: SearchOptions =
   if (alone.outcome === 'answer' || opts.topicId === undefined) return alone;
   const words = contentWords(query);
   if (words.length === 0 || words.length > FOLLOW_UP_MAX_WORDS) return alone;
+  // Context only CHOOSES among the answers the question itself made plausible: after a uniform
+  // answer, "how much are the fees?" must still ask which fees — never return uniform prices.
+  if (alone.outcome !== 'clarify') return alone;
   const withContext = decide(scoreAll(query, ctx, opts.topicId), ctx);
-  return withContext.outcome === 'answer' ? withContext : alone;
+  const allowed = withContext.outcome === 'answer' && alone.faqs.some((f) => f.id === withContext.faq.id);
+  return allowed ? withContext : alone;
 }
 
 /**

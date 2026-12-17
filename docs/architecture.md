@@ -73,18 +73,20 @@ optional shortcuts only. No AI: matching is deterministic and every rule below i
 
 **Search** (`bot/search.ts`): question and FAQ text both go through normalise → `ALIASES`
 (number words, known misspellings) → stopwords → stem (plurals, -ing) → `SYNONYMS`
-(cost/price/tuition → fee, bus/van → transport, address/located → location). Scores: keyword
+(cost/price/tuition → fee, bus/van → transport, address/located → location, start/begin → open);
+"how much" also counts as "fee"; family words (child, son, daughter) are ignored. Scores: keyword
 phrase +4; per question word its best match: keyword +3, title +2, question/topic +1; typos
 (words ≥5 letters, edit distance 1) half weight.
 
 | Confidence | Rule | Reply |
 |---|---|---|
 | High | top ≥ 3, **more than** 1.5× the runner-up, and it accounts for **more than half** of the question's content words | The answer |
-| Moderate | top ≥ 3 but not high | Clarify: every answer ≥ top ÷ 1.5 (max 5), numbered, in content order |
-| Low | top < 3 | "I don't currently have confirmed information… contact the school on <office phone>" (office only if no phone is set) |
+| Moderate | top ≥ 3 and covers more than half the words, but another answer is within 1.5× | Clarify: every answer ≥ top ÷ 1.5 (max 5), numbered, in content order; kept to the best match's topic when that topic has 2+ of them |
+| Low | top < 3, **or** the best match covers half or less of the question's content words | "I don't currently have confirmed information… contact the school on <office phone>" (office only if no phone is set) |
 
 Context: a short follow-up (≤2 content words) that isn't conclusive alone gives FAQs in the
-previous answer's topic +3, but only FAQs that already match a word of the question.
+previous answer's topic +3, but only FAQs that already match a word of the question, and context
+may only choose among the answers the question alone would offer as a clarification.
 
 - `routeMessage({ message, session, content })` is pure; each reply type lives in `bot/flows/`.
 - Replies are built only through `bot/messages.ts`, which shortens text to WhatsApp limits and

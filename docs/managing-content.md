@@ -164,12 +164,19 @@ add them as keywords:
 - **Cost words:** cost, price, charges, tuition and amount all mean **fees**
 - **Transport words:** bus, van, kombi and lift all mean **transport**
 - **Location words:** address, located and directions all mean **location**
+- **Start words:** start and begin mean **open** ("when does term start?")
+- **"How much"** always counts as a question about **fees** or prices
 - **Common misspellings:** feez, unifrom, adress, trasport…
 
 When a question matches several answers about equally well, parents get a short numbered
 question ("Which of these are you asking about? 1. … 2. …"). They reply with a number or a few
 words. The option names come from each FAQ's `title`, so keep titles short and distinct:
 "Form 1 fees (2027)" and "Primary fees (2027)", not "Fees" twice.
+
+EDUBOT only answers, or offers choices, when the best match explains **more than half** of the
+question's words. So "How much is a loaf of bread?" gets the honest "I don't have that" reply
+instead of a list of school fees. If a real question gets that reply, add the parent's words as
+keywords to the right FAQ.
 
 After changing keywords, run `npm test`. The file `tests/school-content.test.ts` lists questions
 and the answer each must reach. Add your own lines there for important questions.

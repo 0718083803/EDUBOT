@@ -22,7 +22,8 @@ describe('text normalisation', () => {
     expect(normalizeText('  Hélló!!  WHAT’s up? ')).toBe('hello whats up');
     expect(contentWords('How much are the school fees?')).toEqual(['fee']);
     expect(contentWords('Buses and uniforms')).toEqual(['transport', 'uniform']); // bus → transport (synonym)
-    expect(contentWords('How much is Form One?')).toEqual(['form', '1']);
+    expect(contentWords('How much is Form One?')).toEqual(['form', '1', 'fee']); // "how much" counts as fee
+    expect(contentWords('When does term start?')).toEqual(['term', 'open']); // start → open (synonym)
   });
 
   it('edit distance handles substitutions and transpositions', () => {

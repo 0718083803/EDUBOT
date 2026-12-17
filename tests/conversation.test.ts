@@ -158,7 +158,7 @@ describe('10. unavailable information is answered honestly', () => {
     },
   );
 
-  it('one matching keyword cannot answer a different question: it asks instead', () => {
+  it('one matching keyword cannot answer a different question', () => {
     c.ask('What is the pass rate for O level?');
     expect(c.outcome).not.toBe('search:answer');
   });
@@ -208,6 +208,15 @@ describe('13–14. context, follow-ups and returning to a topic', () => {
     expect(c.faqSlug).toBe('fees-primary');
   });
 
+  it('context cannot override an explicit question: after uniform prices, "How much are the fees?" still asks', () => {
+    c.ask('How much are uniforms?');
+    expect(c.faqSlug).toBe('uniform-price');
+    const body = c.ask('How much are the fees?');
+    expect(c.outcome).toBe('search:clarify');
+    expect(body).toContain('1. Form 1 fees (2027)');
+    expect(body).not.toContain('Uniform');
+  });
+
   it('"Primary" on its own, with no context, asks which primary information', () => {
     c.ask('Primary');
     expect(c.outcome).toBe('search:clarify');
@@ -247,11 +256,30 @@ describe('13–14. context, follow-ups and returning to a topic', () => {
   });
 
   it('context is only FAQ IDs and the topic — never message text', () => {
-    c.ask('How much are the fees for my daughter Rudo?');
+    c.ask('How much are the fees for my daughter?');
+    expect(c.outcome).toBe('search:clarify');
+    expect(c.session.state.pending?.every((n) => Number.isInteger(n))).toBe(true);
+    c.ask('Rudo is in Form 1, how much are her fees?');
     const state = JSON.stringify(c.session.state);
     expect(state).not.toMatch(/Rudo|daughter/i);
     expect(state).not.toContain('How much');
-    expect(c.session.state.pending?.every((n) => Number.isInteger(n))).toBe(true);
+  });
+
+  it('after the session expires, a waiting clarification is forgotten: "1" picks nothing', () => {
+    c.ask('How much are the fees?');
+    c.expire();
+    c.ask('1');
+    expect(c.outcome).toBe('number');
+    expect(c.last.replies).toHaveLength(2); // new conversation → welcome line first
+    expect(bodyOf(c.last.replies[0])).toContain("I'm EDUBOT");
+  });
+
+  it('a returning parent within the session is not welcomed again; after expiry they are', () => {
+    c.ask('hi');
+    c.ask('Form 1 fees');
+    expect(c.ask('hi')).toContain('Hello again');
+    c.expire();
+    expect(c.ask('hi')).toContain("Welcome to EduVest. I'm EDUBOT");
   });
 
   it('after the session expires, a follow-up has no context', () => {
@@ -290,5 +318,69 @@ describe('15. student records stay separate from FAQs', () => {
   it('general questions that mention grades still search normally', () => {
     c.ask('Do you have Grade 1 at the primary school?');
     expect(c.last.trace.screen).not.toBe('students');
+  });
+});
+
+describe('quality review: search accuracy on the real knowledge base', () => {
+  const kind = (q: string) => {
+    c.ask(q);
+    if (c.outcome === 'search:clarify') return `clarify:${(c.session.state.pending ?? []).map((id) => ctx.faqs.find((f) => f.id === id)!.slug).join(',')}`;
+    return c.outcome === 'none' ? 'none' : `answer:${c.faqSlug}`;
+  };
+
+  it.each([
+    // [question, expected behaviour] — "none" = honest "no confirmed information" + school number
+    ['How much are school fees?', 'clarify:fees-form1,fees-primary,fees-other-forms,fees-how-to-pay'],
+    ['What is the O Level pass rate?', 'none'], // pass rates are a listed gap (section 9)
+    ['Which O Level classes do you offer?', 'answer:about-levels'],
+    ['How much does Form 1 cost?', 'answer:fees-form1'],
+    ['Where is the Form 1 campus?', 'clarify:campus-senior,campus-zjc'], // Senior Campus is "Campus 1"
+    ['Can I pay school fees using EcoCash?', 'answer:fees-how-to-pay'],
+    ['How much are primary school fees?', 'answer:fees-primary'],
+    ['What are the boarding arrangements?', 'none'], // boarding is unconfirmed either way
+    ['Who is the headmaster?', 'none'],
+    ['When does the next term start?', 'answer:life-term-dates'],
+    ['How much are uniforms?', 'answer:uniform-price'],
+    ['Where can I get the school uniform?', 'clarify:uniform-price,uniform-look'], // shop location is a gap
+    ["What is the school's motto?", 'answer:about-values'],
+    ['What facilities are available?', 'answer:life-facilities'],
+  ])('%s → %s', (q, expected) => {
+    expect(kind(q)).toBe(expected);
+  });
+
+  it('the fee clarification lists only fee answers, never uniform prices', () => {
+    const body = c.ask('How much are school fees?');
+    expect(body).not.toContain('Uniform');
+  });
+});
+
+describe('quality review: keyword overlap never produces a confident wrong answer', () => {
+  it.each([
+    'How much is a loaf of bread?',
+    'How much does the headmaster earn?',
+    'Is the school van for sale?',
+    'What is the price of petrol?',
+    'Is the primary school hiring teachers?',
+    'uniform for teachers',
+    'Form 7',
+    'What is the A Level pass rate?',
+    'How much is a bus ticket to Bulawayo?',
+    'Can I pay with bitcoin?',
+    'Can my child play football?',
+    'What is the school WiFi password?',
+    'Do you have a swimming pool?',
+  ])('"%s" → honest fallback', (q) => {
+    c.ask(q);
+    expect(c.outcome).toBe('none');
+  });
+
+  it('a mixed question that matches several answers asks, never answers', () => {
+    c.ask('How many learners are in Form 1?');
+    expect(c.outcome).not.toBe('search:answer');
+  });
+
+  it.each(['What are the ZIMSEC results?', "my child's fees balance"])('"%s" → student records notice', (q) => {
+    c.ask(q);
+    expect(c.last.trace.screen).toBe('students');
   });
 });
