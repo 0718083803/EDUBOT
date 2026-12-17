@@ -1,14 +1,16 @@
 import { loadBotContext, type BotContext } from '../src/bot/content.js';
 import { routeMessage, type RouteOutput } from '../src/bot/router.js';
 import { freshState, type LoadedSession } from '../src/bot/session.js';
-import { applyContent, DEFAULT_CONTENT_FILE, readContentFile } from '../src/content/load.js';
+import { applyContent, readContentFile } from '../src/content/load.js';
 import type { ContentFile } from '../src/content/schema.js';
 import { openDatabase, type DB } from '../src/db/index.js';
 import { runMigrations } from '../src/db/migrate.js';
 import type { IncomingMessage, OutgoingMessage } from '../src/whatsapp/types.js';
 import { TEST_PHONE } from './helpers.js';
 
-export const sampleContent = (): ContentFile => readContentFile(DEFAULT_CONTENT_FILE);
+/** Made-up content used by tests (stable, independent of the school's real content). */
+export const SAMPLE_CONTENT_FILE = 'data/content/sample-content.json';
+export const sampleContent = (): ContentFile => readContentFile(SAMPLE_CONTENT_FILE);
 
 /** In-memory DB with migrations applied and the sample content loaded. */
 export function sampleDb(content: ContentFile = sampleContent()): DB {
@@ -81,3 +83,53 @@ export function faqIdBySlug(ctx: BotContext, slug: string): number {
   if (!f) throw new Error(`no faq ${slug}`);
   return f.id;
 }
+
+/**
+ * Starts at the main menu and taps EVERY option on EVERY reachable screen (breadth-first,
+ * de-duplicated by screen signature). Every reply must be within WhatsApp limits, every
+ * screen must lead back to the main menu, and the SAMPLE warning must be on every reply
+ * exactly when sample content is loaded.
+ */
+export function crawl(ctx: BotContext) {
+  let n = 0;
+  const route = (session: LoadedSession, replyId: string) =>
+    routeMessage({
+      message: { id: `c${n++}`, from: TEST_PHONE, timestamp: '2026-12-17T00:00:00Z', type: 'interactive', replyId },
+      session,
+      content: ctx,
+    });
+
+  const start = routeMessage({
+    message: { id: 'start', from: TEST_PHONE, timestamp: '2026-12-17T00:00:00Z', type: 'text', text: 'hi' },
+    session: { state: freshState(), isNew: true },
+    content: ctx,
+  });
+
+  const seen = new Set<string>();
+  const queue = [start];
+  const allReplies: OutgoingMessage[] = [];
+  const screens = new Set<string>();
+  const deadEnds: string[] = [];
+  const staleTaps: string[] = [];
+
+  while (queue.length) {
+    const current = queue.shift()!;
+    allReplies.push(...current.replies);
+    screens.add(current.state.screen);
+    const key = JSON.stringify([current.state.screen, current.state.categoryId, current.state.faqId, current.state.page, current.state.options]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    if (current.state.options.length === 0) deadEnds.push(current.state.screen);
+    const reachesMenu = current.state.options.some((o) => o.id === 'menu') || current.state.screen === 'menu';
+    if (!reachesMenu) deadEnds.push(`${current.state.screen} (no Main menu)`);
+
+    for (const opt of current.state.options) {
+      const next = route({ state: current.state, isNew: false }, opt.id);
+      if (next.trace.outcome === 'menu:stale') staleTaps.push(`${opt.id} on ${current.state.screen}`);
+      queue.push(next);
+    }
+  }
+  return { seen, allReplies, screens, deadEnds, staleTaps };
+}
+

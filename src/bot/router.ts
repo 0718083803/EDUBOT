@@ -48,6 +48,8 @@ const CONTACT = word('contact|contact office|contact the office|office|phone|cal
 const RESERVED = word('stop|start|unsubscribe|subscribe|opt out|opt in|stop all|cancel');
 /** Words that ask for student records (Phase 3) when no FAQ matches. */
 const STUDENT_RECORD_WORDS = new Set(['result', 'report', 'mark', 'attendance', 'grade', 'position']);
+/** Words asking how to reach the school ("how do I contact you?") when no FAQ matches. */
+const CONTACT_WORDS = new Set(['contact', 'reach', 'email', 'call', 'phone', 'telephone', 'office', 'whatsapp', 'talk', 'speak']);
 
 export const routeMessage: Router = ({ message, session, content }) => {
   const input: FlowInput = {
@@ -81,6 +83,9 @@ function dispatch(input: FlowInput, message: IncomingMessage): FlowOutput {
   if (result.outcome === 'suggest') return { ...suggestFlow(input, result.faqs), outcome: 'search:suggest' };
   if (contentWords(message.text ?? '').some((w) => STUDENT_RECORD_WORDS.has(w))) {
     return { ...studentsSoonFlow(input), outcome: 'search:students' };
+  }
+  if (contentWords(message.text ?? '').some((w) => CONTACT_WORDS.has(w))) {
+    return { ...contactFlow(input), outcome: 'search:contact' };
   }
   return fallbackFlow(input);
 }

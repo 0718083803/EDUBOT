@@ -76,6 +76,7 @@ input route; it does not contain its own bot logic.
 ## Content
 
 School information is loaded from `data/content/school-content.json` by `npm run content:load`
+(preview with `npm run content:check`, which runs the same load inside a rolled-back transaction)
 (`src/content/`). Topics and FAQs are upserted by slug in one transaction; missing ones are
 deactivated, not deleted. `"sample": true` files must use placeholder contacts only;
 `"sample": false` files are rejected while placeholders remain.

@@ -4,10 +4,9 @@ EDUBOT is EduVest's official WhatsApp information service for parents, guardians
 It is being built in phases and tested locally with a **simulator** until the school's WhatsApp
 Business number is registered with Meta.
 
-> **Status: Phase 2 (core chatbot) complete.** Parents can browse school information by topic,
-> type questions, find office contacts and read how the service handles their data. It runs on
-> clearly marked **sample content** until the school supplies the real text. Student services,
-> the admin dashboard and broadcasts come in later phases.
+> **Status: Phase 2 (core chatbot) complete, with the school's real information loaded.** Parents
+> can browse school information by topic, type questions, find office contacts and read how the
+> service handles their data. Student services, the admin dashboard and broadcasts come in later phases.
 
 ---
 
@@ -39,7 +38,8 @@ send a message. It goes through the same pipeline real WhatsApp messages will us
 | `npm run build` | Compile to `dist/` and copy SQL migrations |
 | `npm start` | Run the compiled server (`dist/server.js`) |
 | `npm run migrate` | Apply pending database migrations (safe to run repeatedly) |
-| `npm run content:load [file]` | Load school information/FAQs from JSON (default `data/content/school-content.json`) |
+| `npm run content:check [file]` | Preview what a content change would do (changes nothing) |
+| `npm run content:load [file]` | Publish school information/FAQs from JSON (default `data/content/school-content.json`) |
 | `npm test` | Run the Vitest + Supertest suite |
 | `npm run typecheck` | Type-check without emitting |
 
@@ -65,9 +65,11 @@ Invalid configuration stops the server with a list of the offending **field name
 
 ## Editing school information
 
-All school information the bot shows lives in **[data/content/school-content.json](data/content/school-content.json)**:
-office contacts, topics and their questions and answers. Until the admin dashboard (Phase 4), edit
-this file and run `npm run content:load`.
+All school information the bot shows lives in **[data/content/school-content.json](data/content/school-content.json)**
+(built from the *EduVest Chatbot Knowledge Base*). **Step-by-step guide for adding, editing and removing
+information: [docs/managing-content.md](docs/managing-content.md).** In short: edit the file →
+`npm run content:check` → `npm run content:load`. Tests use the separate made-up
+`data/content/sample-content.json`.
 
 - `"sample": true` marks placeholder content. Every bot reply then carries a
   "⚠️ SAMPLE content – not official school info" footer and the simulator shows a banner.

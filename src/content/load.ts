@@ -19,6 +19,8 @@ export interface LoadResult {
   categories: ChangeCounts;
   faqs: ChangeCounts;
   settingsChanged: number;
+  /** Human-readable list of every change, e.g. "+ FAQ fees-form1 (Form 1 fees (2027))". */
+  changes: string[];
   /** True when nothing at all changed. */
   noChanges: boolean;
 }
@@ -60,7 +62,7 @@ const counts = (): ChangeCounts => ({ created: 0, updated: 0, deactivated: 0, un
  */
 export function applyContent(db: DB, content: ContentFile, now: Date = new Date()): LoadResult {
   const ts = now.toISOString();
-  const result: LoadResult = { sample: content.sample, categories: counts(), faqs: counts(), settingsChanged: 0, noChanges: true };
+  const result: LoadResult = { sample: content.sample, categories: counts(), faqs: counts(), settingsChanged: 0, changes: [], noChanges: true };
 
   db.transaction(() => {
     const findCat = db.prepare('SELECT id, title, description, sort_order, active FROM faq_categories WHERE slug = ?');
@@ -93,6 +95,7 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
       if (!existing) {
         catId = Number(insertCat.run(cat.slug, cat.title, description, ci, ts, ts).lastInsertRowid);
         result.categories.created++;
+        result.changes.push(`+ topic ${cat.slug} (${cat.title})`);
       } else {
         catId = existing.id;
         const same = existing.title === cat.title && existing.description === description && existing.sort_order === ci && existing.active === 1;
@@ -100,6 +103,7 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
         else {
           updateCat.run(cat.title, description, ci, ts, catId);
           result.categories.updated++;
+          result.changes.push(`${existing.active ? '~' : '↺'} topic ${cat.slug} (${cat.title})${existing.active ? '' : ' restored'}`);
         }
       }
 
@@ -112,6 +116,7 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
         if (!row) {
           insertFaq.run(faq.slug, catId, faq.title, faq.question, faq.answer, keywords, fi, ts, ts);
           result.faqs.created++;
+          result.changes.push(`+ FAQ ${faq.slug} (${faq.title})`);
           return;
         }
         const same =
@@ -121,12 +126,15 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
         else {
           updateFaq.run(catId, faq.title, faq.question, faq.answer, keywords, fi, ts, row.id);
           result.faqs.updated++;
+          result.changes.push(`${row.active ? '~' : '↺'} FAQ ${faq.slug} (${faq.title})${row.active ? '' : ' restored'}`);
         }
       });
     });
 
-    result.faqs.deactivated = deactivateMissing(db, 'faqs', keptFaqs, ts);
-    result.categories.deactivated = deactivateMissing(db, 'faq_categories', keptCats, ts);
+    for (const slug of deactivateMissing(db, 'faqs', keptFaqs, ts)) result.changes.push(`- FAQ ${slug} (hidden)`);
+    for (const slug of deactivateMissing(db, 'faq_categories', keptCats, ts)) result.changes.push(`- topic ${slug} (hidden)`);
+    result.faqs.deactivated = result.changes.filter((c) => c.startsWith('- FAQ')).length;
+    result.categories.deactivated = result.changes.filter((c) => c.startsWith('- topic')).length;
 
     const settings: Array<[string, string]> = [
       ['office_phone', content.profile.officePhone],
@@ -136,7 +144,12 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
       ['school_website', content.profile.schoolWebsite],
       ['content_is_sample', content.sample ? '1' : '0'],
     ];
-    for (const [key, value] of settings) if (setSetting(db, key, value, now)) result.settingsChanged++;
+    for (const [key, value] of settings) {
+      if (setSetting(db, key, value, now)) {
+        result.settingsChanged++;
+        result.changes.push(`~ setting ${key}`);
+      }
+    }
   })();
 
   const c = result.categories;
@@ -145,16 +158,42 @@ export function applyContent(db: DB, content: ContentFile, now: Date = new Date(
   return result;
 }
 
-function deactivateMissing(db: DB, table: 'faqs' | 'faq_categories', keep: string[], ts: string): number {
-  const placeholders = keep.map(() => '?').join(',');
-  const where = keep.length ? `active = 1 AND slug NOT IN (${placeholders})` : 'active = 1';
-  return db.prepare(`UPDATE ${table} SET active = 0, updated_at = ? WHERE ${where}`).run(ts, ...keep).changes;
+/** Hides (active = 0) rows whose slug is no longer in the file. Returns the hidden slugs. */
+function deactivateMissing(db: DB, table: 'faqs' | 'faq_categories', keep: string[], ts: string): string[] {
+  const where = keep.length ? `active = 1 AND slug NOT IN (${keep.map(() => '?').join(',')})` : 'active = 1';
+  const slugs = (db.prepare(`SELECT slug FROM ${table} WHERE ${where}`).all(...keep) as Array<{ slug: string }>).map((r) => r.slug);
+  if (slugs.length) db.prepare(`UPDATE ${table} SET active = 0, updated_at = ? WHERE ${where}`).run(ts, ...keep);
+  return slugs;
+}
+
+const ROLLBACK = Symbol('preview-rollback');
+
+/** Shows what applyContent WOULD change, without changing anything. */
+export function previewContent(db: DB, content: ContentFile, now: Date = new Date()): LoadResult {
+  let result: LoadResult | undefined;
+  try {
+    db.transaction(() => {
+      result = applyContent(db, content, now);
+      throw ROLLBACK;
+    })();
+  } catch (err) {
+    if (err !== ROLLBACK) throw err;
+  }
+  return result!;
 }
 
 export function formatLoadResult(r: LoadResult): string {
   const line = (label: string, c: ChangeCounts) =>
     `${label}: ${c.created} created, ${c.updated} updated, ${c.deactivated} deactivated, ${c.unchanged} unchanged`;
-  return [line('Topics', r.categories), line('FAQs  ', r.faqs), `Settings changed: ${r.settingsChanged}`, r.noChanges ? 'No changes.' : ''].filter(Boolean).join('\n');
+  return [
+    line('Topics', r.categories),
+    line('FAQs  ', r.faqs),
+    `Settings changed: ${r.settingsChanged}`,
+    ...(r.changes.length ? ['', 'Changes:', ...r.changes.map((c) => `  ${c}`)] : []),
+    r.noChanges ? 'No changes.' : '',
+  ]
+    .filter((l, i, a) => l !== '' || (i > 0 && a[i - 1] !== ''))
+    .join('\n');
 }
 
 const SAMPLE_BANNER = [
@@ -166,7 +205,8 @@ const SAMPLE_BANNER = [
   '',
 ].join('\n');
 
-// CLI: npm run content:load [file]
+// CLI: npm run content:load [file]      → validate and publish
+//      npm run content:check [file]     → validate and preview changes; changes nothing
 const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
   const { default: dotenv } = await import('dotenv');
@@ -174,16 +214,19 @@ if (invokedDirectly) {
   const { loadConfig } = await import('../config.js');
   const { openDatabase } = await import('../db/index.js');
   const { runMigrations } = await import('../db/migrate.js');
-  const file = resolve(process.argv[2] ?? DEFAULT_CONTENT_FILE);
+  const args = process.argv.slice(2);
+  const check = args.includes('--check');
+  const file = resolve(args.find((a) => !a.startsWith('--')) ?? DEFAULT_CONTENT_FILE);
   try {
     const content = readContentFile(file);
     const cfg = loadConfig();
     const db = openDatabase(cfg.DATABASE_PATH);
     try {
       runMigrations(db);
-      const result = applyContent(db, content);
-      console.log(`Loaded ${file}`);
+      const result = check ? previewContent(db, content) : applyContent(db, content);
+      console.log(check ? `PREVIEW ONLY (nothing changed): ${file}` : `Loaded ${file}`);
       console.log(formatLoadResult(result));
+      if (check && !result.noChanges) console.log('\nLooks right? Publish with: npm run content:load');
       if (content.sample) console.log(SAMPLE_BANNER);
     } finally {
       db.close();
