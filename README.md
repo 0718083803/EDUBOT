@@ -4,8 +4,10 @@ EDUBOT is EduVest's official WhatsApp information service for parents, guardians
 It is being built in phases and tested locally with a **simulator** until the school's WhatsApp
 Business number is registered with Meta.
 
-> **Status: Phase 1 (foundation) complete.** The bot currently replies with a "being set up"
-> notice. FAQs, student services, the admin dashboard and broadcasts come in later phases.
+> **Status: Phase 2 (core chatbot) complete.** Parents can browse school information by topic,
+> type questions, find office contacts and read how the service handles their data. It runs on
+> clearly marked **sample content** until the school supplies the real text. Student services,
+> the admin dashboard and broadcasts come in later phases.
 
 ---
 
@@ -22,6 +24,7 @@ Business number is registered with Meta.
 npm install
 Copy-Item .env.example .env
 npm run migrate
+npm run content:load
 npm run dev
 ```
 
@@ -36,6 +39,7 @@ send a message. It goes through the same pipeline real WhatsApp messages will us
 | `npm run build` | Compile to `dist/` and copy SQL migrations |
 | `npm start` | Run the compiled server (`dist/server.js`) |
 | `npm run migrate` | Apply pending database migrations (safe to run repeatedly) |
+| `npm run content:load [file]` | Load school information/FAQs from JSON (default `data/content/school-content.json`) |
 | `npm test` | Run the Vitest + Supertest suite |
 | `npm run typecheck` | Type-check without emitting |
 
@@ -59,6 +63,39 @@ Invalid configuration stops the server with a list of the offending **field name
 | `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | — | Leave blank until Phase 7 |
 | `META_API_VERSION` | `v21.0` | Graph API version |
 
+## Editing school information
+
+All school information the bot shows lives in **[data/content/school-content.json](data/content/school-content.json)**:
+office contacts, topics and their questions and answers. Until the admin dashboard (Phase 4), edit
+this file and run `npm run content:load`.
+
+- `"sample": true` marks placeholder content. Every bot reply then carries a
+  "⚠️ SAMPLE content – not official school info" footer and the simulator shows a banner.
+  Sample files may only use placeholder contacts (`+263 00 000 0000`, `*.example` emails and websites).
+- To publish real information, set `"sample": false`. The loader refuses the file while any
+  placeholder (`.example`, `000 0000`, the word "sample") remains.
+- Limits (WhatsApp): topic and question titles ≤24 characters, topic descriptions ≤72,
+  questions ≤120, answers ≤880. The loader reports exactly which field is too long.
+- `keywords` help typed questions find the answer. Use **phrases** to tell similar questions
+  apart, e.g. "how much" for fee amounts vs "when do i pay" for due dates.
+- Removing a topic or question from the file **deactivates** it; nothing is deleted.
+- Loading is all-or-nothing and running it twice changes nothing.
+
+## How the conversation works
+
+| Screen | Reached by | Options |
+| --- | --- | --- |
+| Main menu (greets in a new conversation) | "hi", "menu", any stale tap | Topics · Contact the office · My child's records (coming soon) · How to use & privacy |
+| Topic | tapping a topic | Its questions (paged after 9) · Main menu |
+| Answer | tapping a question, or a typed question with one clear match | More on this topic · Main menu · Contact office |
+| Did you mean | a typed question matching several answers | The matches · Main menu |
+| Contact | "contact", "office", "phone" | Main menu |
+| Fallback | no match | Main menu · Contact office (firmer after 2 misses) |
+
+Typing `back` goes up one level. `STOP`/`START` are reserved for announcement consent (Phase 5).
+Photos and voice notes get a "text only" notice. Taps are only honoured if they were offered on the
+current screen; anything else returns a fresh main menu.
+
 ## Project layout
 
 ```
@@ -72,8 +109,14 @@ src/
   db/                  connection (WAL, foreign keys), migration runner, retention purge
   db/migrations/       versioned SQL (001_initial.sql = full schema)
   whatsapp/            provider interface, simulator, Meta Cloud API stub
-  bot/pipeline.ts      the single path for every incoming message
-  bot/router.ts        reply logic (Phase 1 placeholder)
+  bot/pipeline.ts      the single path for every incoming message (transaction, then send)
+  bot/router.ts        pure conversation router
+  bot/flows/           one screen per file: menu, topics, category, answer, suggest, contact, info, fallback
+  bot/search.ts        keyword search over FAQs
+  bot/session.ts       navigation state (never authorization)
+  bot/messages.ts      message builders: WhatsApp limits + SAMPLE warning
+  content/             content file schema and loader
+data/content/          school content (JSON)
   routes/              /health, /webhook, /sim/*
 public/                simulator UI (plain HTML/CSS/JS)
 tests/                 Vitest + Supertest
@@ -88,7 +131,8 @@ docs/                  architecture notes and OpenAPI spec
 | `GET /webhook` | Provider subscription handshake (Meta: Phase 7) |
 | `POST /webhook` | Incoming WhatsApp events; raw body preserved, 200 ack, processed after |
 | `POST /sim/send` | Simulator only: send a message as a test phone |
-| `GET/DELETE /sim/conversations/:phone` | Simulator only: read/clear a test transcript |
+| `GET/DELETE /sim/conversations/:phone` | Simulator only: read a transcript / start a new conversation |
+| `GET /sim/status` | Simulator only: whether sample content is loaded |
 
 Full details: [docs/openapi.yaml](docs/openapi.yaml).
 
@@ -114,13 +158,15 @@ Cyber and Data Protection Act and POTRAZ regulations (SI 155 of 2024).
 - `message_log` stores metadata only, with phone numbers as keyed hashes, and is purged after
   `MESSAGE_LOG_RETENTION_DAYS`. Expired sessions are purged too.
 - Student records are only shown to the bot once `published = 1` (Phase 3).
+- Sessions hold menu position only, never message text, and are **never** used as proof of identity.
+- The privacy screen is generated from the real retention and session settings.
 
 See [docs/architecture.md](docs/architecture.md) for the full design and roadmap.
 
 ## Roadmap
 
 1. **Foundation and infrastructure** ✅
-2. Core chatbot — menu, school info, FAQs, contact office, sessions
+2. **Core chatbot** ✅ — menu, school info, FAQs, search, contact office, sessions
 3. Student services — guardian verification, permissions, results/fees/attendance
 4. Admin dashboard — accounts, roles, FAQ/guardian/student management, audit log
 5. Broadcast engine — consent, previews, queue, templates, delivery tracking

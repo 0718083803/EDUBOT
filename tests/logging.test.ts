@@ -71,6 +71,20 @@ describe('log output redaction', () => {
     assertClean(output.text);
   });
 
+  it('end-to-end: a Phase 2 conversation with typed questions logs no phone numbers or message text', async () => {
+    const { applyContent } = await import('../src/content/load.js');
+    const { sampleContent } = await import('./bot-helpers.js');
+    const { app, db, output } = makeTestContext({ LOG_LEVEL: 'trace' });
+    applyContent(db, sampleContent());
+    for (const text of ['hi', SECRET_TEXT, 'how much are school fees', 'school fees', 'contact', 'stop', 'zzzz']) {
+      await request(app).post('/sim/send').send({ from: TEST_PHONE, text }).expect(200);
+    }
+    await request(app).post('/sim/send').send({ from: TEST_PHONE, unsupported: 'image' }).expect(200);
+    expect(output.records.some((r) => r.msg === 'message routed')).toBe(true);
+    assertClean(output.text);
+    expect(output.text).not.toContain('how much are school fees');
+  });
+
   it('end-to-end: provider failures carrying secrets are logged redacted', async () => {
     const failing: WhatsAppProvider = {
       name: 'simulator',

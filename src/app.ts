@@ -34,6 +34,7 @@ export function createApp(deps: AppDeps): Express {
     logger,
     schoolName: config.SCHOOL_NAME,
     phoneHashSecret: config.PHONE_HASH_SECRET,
+    retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
   };
 
   const app = express();

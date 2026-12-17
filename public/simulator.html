@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/simulator.css" />
 </head>
 <body>
+  <div id="sample-banner" class="sample-banner" role="status" hidden>⚠️ SAMPLE CONTENT LOADED: replies are test content, not official school information.</div>
   <main class="layout">
     <aside class="panel">
       <h1>EDUBOT simulator</h1>
@@ -18,7 +19,7 @@
 
       <div class="row">
         <button id="load" type="button" class="secondary">Open chat</button>
-        <button id="clear" type="button" class="secondary">Clear chat</button>
+        <button id="clear" type="button" class="secondary">New conversation</button>
       </div>
 
       <p class="notice">Development tool. Never enter real student or parent information.</p>
@@ -36,6 +37,7 @@
       <ol id="messages" class="messages" aria-live="polite"></ol>
 
       <form id="composer" class="composer">
+        <button id="photo" type="button" class="secondary attach" title="Send a photo (test)" aria-label="Send a photo (test)">📎</button>
         <input id="text" type="text" placeholder="Type a message" autocomplete="off" maxlength="4096" aria-label="Message" />
         <button type="submit" aria-label="Send">Send</button>
       </form>

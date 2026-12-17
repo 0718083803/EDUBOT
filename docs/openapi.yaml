@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EDUBOT — EduVest School WhatsApp Assistant
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Phase 1 endpoints. Simulator endpoints exist only when WHATSAPP_PROVIDER=simulator.
     All errors use the Error schema; internal details are never returned.
@@ -95,10 +95,22 @@ paths:
                   transcript: { type: array, items: { $ref: '#/components/schemas/TranscriptEntry' } }
         '400': { $ref: '#/components/responses/Error' }
     delete:
-      summary: (Simulator) clear a transcript
+      summary: (Simulator) start a new conversation (clears transcript and session)
       responses:
         '204': { description: Cleared }
         '400': { $ref: '#/components/responses/Error' }
+  /sim/status:
+    get:
+      summary: (Simulator) content status for the sample banner
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  contentIsSample: { type: boolean }
 components:
   responses:
     Error:
@@ -126,13 +138,14 @@ components:
     SimulatorInbound:
       type: object
       required: [from]
-      description: Exactly one of text or replyId.
+      description: Exactly one of text, replyId or unsupported.
       properties:
         id: { type: string, description: Optional message id (duplicates are ignored) }
         from: { type: string, pattern: '^\+[1-9]\d{7,14}$' }
         text: { type: string, maxLength: 4096 }
         replyId: { type: string }
         replyTitle: { type: string }
+        unsupported: { type: string, enum: [image, audio, video, document, location, sticker, contacts] }
     SimulatorWebhook:
       type: object
       required: [messages]

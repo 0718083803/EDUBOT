@@ -1,5 +1,7 @@
 import express, { Router } from 'express';
 import { handleIncoming, type PipelineDeps } from '../bot/pipeline.js';
+import { clearSession } from '../bot/session.js';
+import { getSetting } from '../db/settings.js';
 import { AppError } from '../errors.js';
 import { phoneSchema } from '../phone.js';
 import { SimulatorProvider, simulatorInboundSchema, toIncomingMessage } from '../whatsapp/simulator.js';
@@ -12,7 +14,8 @@ import { SimulatorProvider, simulatorInboundSchema, toIncomingMessage } from '..
  *
  *   POST   /sim/send                  { from, text } or { from, replyId, replyTitle? }
  *   GET    /sim/conversations/:phone  transcript (both directions)
- *   DELETE /sim/conversations/:phone  clear transcript
+ *   DELETE /sim/conversations/:phone  clear transcript AND session ("new conversation")
+ *   GET    /sim/status                 { contentIsSample } for the simulator banner
  */
 export function simulatorRouter(deps: PipelineDeps & { provider: SimulatorProvider }): Router {
   const router = Router();
@@ -34,8 +37,14 @@ export function simulatorRouter(deps: PipelineDeps & { provider: SimulatorProvid
   });
 
   router.delete('/sim/conversations/:phone', (req, res) => {
-    deps.provider.clear(parsePhone(req.params.phone));
+    const phone = parsePhone(req.params.phone);
+    deps.provider.clear(phone);
+    clearSession(deps.db, phone);
     res.status(204).end();
+  });
+
+  router.get('/sim/status', (_req, res) => {
+    res.json({ contentIsSample: getSetting(deps.db, 'content_is_sample') === '1' });
   });
 
   return router;

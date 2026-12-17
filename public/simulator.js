@@ -4,7 +4,7 @@ const phoneInput = $('phone');
 const textInput = $('text');
 const list = $('messages');
 const errorBox = $('error');
-const sendBtn = document.querySelector('#composer button');
+const sendBtn = document.querySelector('#composer button[type="submit"]');
 
 const phone = () => phoneInput.value.replace(/[\s-]/g, '');
 
@@ -32,6 +32,17 @@ function el(tag, className, text) {
   return node;
 }
 
+/** Renders WhatsApp-style *bold* using DOM nodes (no HTML parsing of message text). */
+function formatted(text) {
+  const div = el('div');
+  const parts = String(text).split(/(\*[^*\n]+\*)/g);
+  for (const part of parts) {
+    if (/^\*[^*\n]+\*$/.test(part)) div.append(el('strong', '', part.slice(1, -1)));
+    else if (part) div.append(document.createTextNode(part));
+  }
+  return div;
+}
+
 function choiceButton(id, title, description) {
   const btn = el('button', '', title);
   btn.type = 'button';
@@ -45,23 +56,31 @@ function renderEntry(entry) {
   const m = entry.message;
 
   if (entry.direction === 'inbound') {
-    li.append(el('div', '', m.type === 'text' ? m.text : `↩ ${m.replyTitle ?? m.replyId}`));
+    if (m.type === 'text') li.append(el('div', '', m.text));
+    else if (m.type === 'unsupported') li.append(el('div', '', `📎 [${m.unsupportedKind ?? 'attachment'}]`));
+    else li.append(el('div', '', `↩ ${m.replyTitle ?? m.replyId}`));
   } else if (m.type === 'text') {
-    li.append(el('div', '', m.text));
+    li.append(formatted(m.text));
   } else if (m.type === 'buttons') {
-    li.append(el('div', '', m.body));
+    li.append(formatted(m.body));
+    if (m.footer) li.append(el('span', 'footer', m.footer));
     const choices = el('div', 'choices');
     m.buttons.forEach((b) => choices.append(choiceButton(b.id, b.title)));
     li.append(choices);
   } else if (m.type === 'list') {
-    li.append(el('div', '', m.body));
+    li.append(formatted(m.body));
+    if (m.footer) li.append(el('span', 'footer', m.footer));
+    // Like WhatsApp: the list opens from a button.
+    const toggle = el('button', 'list-toggle', `☰ ${m.buttonLabel}`);
+    toggle.type = 'button';
     const choices = el('div', 'choices');
-    choices.append(el('div', 'section', `☰ ${m.buttonLabel}`));
+    choices.hidden = true;
+    toggle.addEventListener('click', () => { choices.hidden = !choices.hidden; });
     m.sections.forEach((s) => {
       if (s.title) choices.append(el('div', 'section', s.title));
       s.rows.forEach((r) => choices.append(choiceButton(r.id, r.title, r.description)));
     });
-    li.append(choices);
+    li.append(toggle, choices);
   } else if (m.type === 'template') {
     li.append(el('div', 'tag', `Template: ${m.templateName} (${m.language})`));
     li.append(el('div', '', m.params.join(' · ')));
@@ -76,6 +95,15 @@ function renderEntry(entry) {
 function render(transcript) {
   list.replaceChildren(...transcript.map(renderEntry));
   list.scrollTop = list.scrollHeight;
+}
+
+async function refreshStatus() {
+  try {
+    const status = await api('GET', '/sim/status');
+    $('sample-banner').hidden = !status.contentIsSample;
+  } catch {
+    /* banner stays as is */
+  }
 }
 
 async function load() {
@@ -109,6 +137,7 @@ $('composer').addEventListener('submit', (event) => {
   textInput.value = '';
   send({ text });
 });
+$('photo').addEventListener('click', () => send({ unsupported: 'image' }));
 $('load').addEventListener('click', load);
 $('clear').addEventListener('click', async () => {
   try {
@@ -119,4 +148,5 @@ $('clear').addEventListener('click', async () => {
   }
 });
 
+refreshStatus();
 load();

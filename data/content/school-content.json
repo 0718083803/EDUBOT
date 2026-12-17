@@ -1,0 +1,236 @@
+{
+  "sample": true,
+  "profile": {
+    "officePhone": "+263 00 000 0000",
+    "officeEmail": "office@eduvest.example",
+    "officeHours": "Monday to Friday, 07:30 to 16:30 (sample hours)",
+    "schoolAddress": "1 Sample Road, Sampletown (sample address)",
+    "schoolWebsite": "https://eduvest.example"
+  },
+  "categories": [
+    {
+      "slug": "about",
+      "title": "About EduVest",
+      "description": "Our school, classes and location",
+      "faqs": [
+        {
+          "slug": "about-school",
+          "title": "About the school",
+          "question": "What kind of school is EduVest?",
+          "answer": "EduVest is a day school for boys and girls. We focus on strong academics, good character and care for every learner. (Sample text: the school will replace this with its own description.)",
+          "keywords": ["about", "vision", "mission", "values", "what kind of school", "history"]
+        },
+        {
+          "slug": "about-levels",
+          "title": "Classes we offer",
+          "question": "Which grades and forms does EduVest teach?",
+          "answer": "EduVest teaches Form 1 to Form 6. Forms 1 to 4 prepare for O Level and Forms 5 and 6 prepare for A Level. (Sample text.)",
+          "keywords": ["grades", "forms", "classes", "levels", "o level", "a level", "form 1", "sixth form"]
+        },
+        {
+          "slug": "about-location",
+          "title": "Where we are",
+          "question": "Where is EduVest located?",
+          "answer": "EduVest is at 1 Sample Road, Sampletown. Visitors should report to the main reception first. (Sample address.)",
+          "keywords": ["location", "address", "directions", "where is the school", "find the school", "map"]
+        },
+        {
+          "slug": "about-visits",
+          "title": "Visiting the school",
+          "question": "Can I visit the school?",
+          "answer": "Yes. Parents and guardians are welcome during office hours. Please book an appointment with the school office first so the right staff member is available.",
+          "keywords": ["visit", "tour", "appointment", "see the school", "come to the school"]
+        }
+      ]
+    },
+    {
+      "slug": "admissions",
+      "title": "Admissions",
+      "description": "Applying for a place at EduVest",
+      "faqs": [
+        {
+          "slug": "admissions-apply",
+          "title": "How to apply",
+          "question": "How do I apply for a place at EduVest?",
+          "answer": "Collect an application form from the school office, complete it and return it with the required documents. Shortlisted learners are invited for an entrance assessment. (Sample process.)",
+          "keywords": ["apply", "application", "enrol", "enroll", "enrolment", "admission", "new learner", "place", "how to apply"]
+        },
+        {
+          "slug": "admissions-documents",
+          "title": "Documents needed",
+          "question": "Which documents do I need to apply?",
+          "answer": "You will need: the learner's birth certificate, the latest school report, a transfer letter (if moving from another school), two passport photos and a parent or guardian's ID. (Sample list.)",
+          "keywords": ["documents", "birth certificate", "requirements", "what do i need", "papers", "photos"]
+        },
+        {
+          "slug": "admissions-deadlines",
+          "title": "Application deadlines",
+          "question": "When is the deadline for applications?",
+          "answer": "Applications for Form 1 close at the end of September for the following year. Applications for other forms are accepted when places are available. (Sample dates.)",
+          "keywords": ["deadline", "closing date", "apply by", "last day to apply", "intake"]
+        },
+        {
+          "slug": "admissions-transfers",
+          "title": "Transfers",
+          "question": "Can my child transfer to EduVest from another school?",
+          "answer": "Yes, when a place is available in the right form. Bring a transfer letter and the latest report from the current school. The office will advise on any assessment needed.",
+          "keywords": ["transfer", "transferring", "change school", "moving school", "another school"]
+        }
+      ]
+    },
+    {
+      "slug": "fees",
+      "title": "Fees & payments",
+      "description": "Amounts, due dates and how to pay",
+      "faqs": [
+        {
+          "slug": "fees-amount",
+          "title": "Fee amounts",
+          "question": "How much are the school fees?",
+          "answer": "Sample figures: Forms 1 to 4 pay USD 450 per term and Forms 5 and 6 pay USD 520 per term. The fees include tuition and the sports levy. The official fee structure is available from the bursar's office.",
+          "keywords": ["how much", "cost", "price", "amount", "fee structure", "tuition", "levy", "fees per term"]
+        },
+        {
+          "slug": "fees-due",
+          "title": "Fee due dates",
+          "question": "When are fees due, and when should I pay them?",
+          "answer": "Fees are due by the first day of each term. If you cannot pay in full by then, please speak to the bursar before term starts about a payment plan. (Sample policy.)",
+          "keywords": ["due", "due date", "deadline for fees", "fees due", "when do i pay", "when should i pay", "when to pay", "when must", "pay by", "late payment"]
+        },
+        {
+          "slug": "fees-pay",
+          "title": "How to pay fees",
+          "question": "How and where do I pay school fees?",
+          "answer": "Fees can be paid by bank transfer or at the bursar's office. Always use the learner's name and admission number as the payment reference and keep your proof of payment. Bank details are available from the bursar's office. (Sample text.)",
+          "keywords": ["how do i pay", "how to pay", "how can i pay", "where do i pay", "where to pay", "where can i pay", "bank details", "bank transfer", "payment method", "mobile money", "bank", "transfer", "reference"]
+        },
+        {
+          "slug": "fees-plans",
+          "title": "Payment plans",
+          "question": "Can I pay fees in instalments?",
+          "answer": "Yes. Families can agree a payment plan with the bursar before the term starts. The plan is written down and signed by both sides. (Sample policy.)",
+          "keywords": ["instalment", "installment", "payment plan", "monthly", "part payment", "struggling to pay", "pay in parts"]
+        },
+        {
+          "slug": "fees-receipts",
+          "title": "Receipts & statements",
+          "question": "How do I get a receipt or a fee statement?",
+          "answer": "The bursar's office issues a receipt for every payment and can give you a statement of your account. Fee balances will be available on WhatsApp for verified parents and guardians in a later update.",
+          "keywords": ["receipt", "statement", "proof of payment", "balance", "fee balance", "invoice"]
+        }
+      ]
+    },
+    {
+      "slug": "term-dates",
+      "title": "Term dates",
+      "description": "Opening, closing, holidays and exams",
+      "faqs": [
+        {
+          "slug": "terms-dates",
+          "title": "Term dates 2027",
+          "question": "When do the terms start and end in 2027?",
+          "answer": "Sample dates for 2027:\nTerm 1: 12 January to 9 April\nTerm 2: 4 May to 6 August\nTerm 3: 7 September to 3 December\nLearners report by 07:30 on opening day.",
+          "keywords": ["term", "term dates", "opening", "open", "opening day", "closing", "close", "closing day", "start", "begin", "end", "calendar", "schools open"]
+        },
+        {
+          "slug": "terms-holidays",
+          "title": "Holidays & half-term",
+          "question": "When are the holidays and half-term breaks?",
+          "answer": "Each term has a short half-term break of 3 to 4 days, usually in the middle of the term. School holidays fall between the terms. Exact half-term dates are announced at the start of each term. (Sample text.)",
+          "keywords": ["holiday", "holidays", "half term", "half-term", "midterm", "mid-term", "break", "vacation"]
+        },
+        {
+          "slug": "terms-exams",
+          "title": "Exam periods",
+          "question": "When are the exams?",
+          "answer": "End-of-term tests are written in the last two weeks of each term. Public examinations follow the national exam timetable. Learners receive their own timetables from their class teachers. (Sample text.)",
+          "keywords": ["exam", "exams", "examination", "test", "tests", "timetable", "end of term tests"]
+        },
+        {
+          "slug": "terms-events",
+          "title": "Events & parents' days",
+          "question": "When are parents' days and school events?",
+          "answer": "Parents' consultation days take place in the middle of Terms 1 and 2. Sports day is in Term 2 and prize-giving is in Term 3. Dates are confirmed in the school newsletter. (Sample text.)",
+          "keywords": ["event", "events", "parents day", "consultation", "meeting", "sports day", "prize giving", "speech day"]
+        }
+      ]
+    },
+    {
+      "slug": "uniform",
+      "title": "Uniform & supplies",
+      "description": "Uniform list, where to buy, books",
+      "faqs": [
+        {
+          "slug": "uniform-list",
+          "title": "Uniform list",
+          "question": "What is the school uniform?",
+          "answer": "Sample list: white shirt or blouse, school tie, grey trousers or skirt, maroon jersey, black school shoes and grey socks. Sports kit: school T-shirt, shorts and trainers.",
+          "keywords": ["uniform", "uniform list", "what to wear", "dress code", "tie", "jersey", "shoes", "sports kit"]
+        },
+        {
+          "slug": "uniform-shop",
+          "title": "Where to buy uniform",
+          "question": "Where can I buy the school uniform?",
+          "answer": "School-specific items (tie, jersey, sports T-shirt) are sold at the school uniform shop during office hours. Other items can be bought from any clothing shop. (Sample text.)",
+          "keywords": ["uniform shop", "buy uniform", "where to buy", "uniform price", "second hand uniform"]
+        },
+        {
+          "slug": "uniform-grooming",
+          "title": "Hair & grooming",
+          "question": "What are the hair and grooming rules?",
+          "answer": "Hair must be neat and natural in colour. Long hair must be tied back. No make-up or jewellery other than plain stud earrings. (Sample rules.)",
+          "keywords": ["hair", "grooming", "jewellery", "jewelry", "make up", "earrings", "nails"]
+        },
+        {
+          "slug": "uniform-stationery",
+          "title": "Stationery & books",
+          "question": "Which stationery and books does my child need?",
+          "answer": "Each form has its own stationery list, given out at the end of the previous term and available from the school office. Textbooks are issued by the school library. (Sample text.)",
+          "keywords": ["stationery", "books", "textbooks", "book list", "exercise books", "supplies", "calculator"]
+        }
+      ]
+    },
+    {
+      "slug": "school-day",
+      "title": "School day & transport",
+      "description": "Times, bus, meals, absence, clubs",
+      "faqs": [
+        {
+          "slug": "day-times",
+          "title": "School hours",
+          "question": "What time does school start and finish?",
+          "answer": "Sample times: lessons start at 07:30 and finish at 13:30 (Forms 1 to 4) or 15:00 (Forms 5 and 6). Afternoon sport and clubs run until 16:00.",
+          "keywords": ["what time", "school hours", "start", "finish", "home time", "times", "timetable for the day"]
+        },
+        {
+          "slug": "day-transport",
+          "title": "School bus",
+          "question": "Does the school provide transport?",
+          "answer": "The school runs bus routes in the morning and afternoon. Places are limited and are booked with the school office each term. (Sample text.)",
+          "keywords": ["bus", "transport", "route", "pick up", "drop off", "kombi", "lift"]
+        },
+        {
+          "slug": "day-meals",
+          "title": "Meals & tuck shop",
+          "question": "Is food available at school?",
+          "answer": "A tuck shop is open at break and lunch time. Learners may also bring a packed lunch. (Sample text.)",
+          "keywords": ["food", "lunch", "meals", "tuck shop", "canteen", "eat", "snacks"]
+        },
+        {
+          "slug": "day-absence",
+          "title": "Reporting an absence",
+          "question": "How do I report that my child is absent or sick?",
+          "answer": "Please tell the school office before 08:00 on the first day of absence. For absences of more than two days, bring a note or medical certificate when your child returns. (Sample policy.)",
+          "keywords": ["absent", "absence", "sick", "ill", "illness", "doctor", "medical", "miss school"]
+        },
+        {
+          "slug": "day-clubs",
+          "title": "Sports & clubs",
+          "question": "Which sports and clubs are available?",
+          "answer": "Sample list: football, netball, athletics, chess, debate, drama and the environmental club. Learners sign up with the sports or clubs teacher at the start of term.",
+          "keywords": ["sport", "sports", "clubs", "club", "football", "netball", "chess", "debate", "activities"]
+        }
+      ]
+    }
+  ]
+}

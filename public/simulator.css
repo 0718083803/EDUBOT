@@ -48,3 +48,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #53bdeb; outline-
 .composer { display: flex; gap: 8px; padding: 10px; background: #f0f2f5; }
 .composer input { flex: 1; padding: 10px 12px; border-radius: 20px; border: 0; font-size: 1rem; }
 .error { margin: 0; padding: 8px 12px; color: #fff; background: var(--danger); font-size: 0.9rem; }
+
+.sample-banner { background: #b54708; color: #fff; text-align: center; padding: 10px; font-weight: 600; }
+.msg .footer { display: block; font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+.list-toggle { background: #fff; color: var(--green-2); border: 1px solid #d1d7db; width: 100%; margin-top: 8px; }
+.choices[hidden] { display: none; }
+.attach { padding: 10px 12px; }

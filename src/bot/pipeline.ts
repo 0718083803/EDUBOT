@@ -2,9 +2,13 @@ import type { Logger } from 'pino';
 import type { DB } from '../db/index.js';
 import { safeError } from '../logger.js';
 import { hashPhone } from '../phone.js';
+import { validateOutgoing } from '../whatsapp/limits.js';
 import type { WhatsAppProvider } from '../whatsapp/provider.js';
 import type { IncomingMessage, OutgoingMessage, ParsedWebhook } from '../whatsapp/types.js';
-import { routeMessage } from './router.js';
+import { loadBotContext } from './content.js';
+import { text } from './messages.js';
+import { routeMessage, type Router } from './router.js';
+import { loadSession, saveSession } from './session.js';
 
 export interface PipelineDeps {
   db: DB;
@@ -12,6 +16,12 @@ export interface PipelineDeps {
   logger: Logger;
   schoolName: string;
   phoneHashSecret: string;
+  /** MESSAGE_LOG_RETENTION_DAYS — shown to users on the privacy screen. */
+  retentionDays: number;
+  /** Override for tests; defaults to routeMessage. */
+  route?: Router;
+  /** Override for tests; defaults to the real clock. */
+  clock?: () => Date;
 }
 
 export interface HandleResult {
@@ -19,30 +29,60 @@ export interface HandleResult {
   replies: number;
 }
 
+export const INVALID_REPLY_FALLBACK = 'Sorry, something went wrong showing that. Type *menu* to start again.';
+
 /**
  * THE single path every incoming WhatsApp message takes, whether it arrived through
- * POST /webhook (Meta, Phase 7) or the local simulator. There is no separate test bot.
+ * POST /webhook or the local simulator. There is no separate test bot.
  *
- *   dedupe (webhook_events) → metadata log → router → provider.send() → metadata log
+ *   ┌ one synchronous DB transaction ─────────────────────────────────────────┐
+ *   │ dedupe (webhook_events) → load session + content → routeMessage (pure)  │
+ *   │ → validate replies → save session → inbound metadata log                │
+ *   └ commit ─────────────────────────────────────────────────────────────────┘
+ *   then, OUTSIDE the transaction: provider.send() each reply → outbound metadata log
+ *
+ * No transaction is ever held open during a provider call. If routing or validation
+ * throws, everything rolls back — including the dedupe record, so a redelivery can be
+ * processed again.
  */
 export async function handleIncoming(deps: PipelineDeps, message: IncomingMessage): Promise<HandleResult> {
   const { db, provider, logger } = deps;
+  const route = deps.route ?? routeMessage;
+  const now = (deps.clock ?? (() => new Date()))();
 
-  const inserted = db
-    .prepare('INSERT OR IGNORE INTO webhook_events (provider, event_id, event_type) VALUES (?, ?, ?)')
-    .run(provider.name, message.id, 'message');
-  if (inserted.changes === 0) {
+  const prepared = db.transaction(() => {
+    const inserted = db
+      .prepare('INSERT OR IGNORE INTO webhook_events (provider, event_id, event_type) VALUES (?, ?, ?)')
+      .run(provider.name, message.id, 'message');
+    if (inserted.changes === 0) return null;
+
+    const session = loadSession(db, message.from, now);
+    const content = loadBotContext(db, { schoolName: deps.schoolName, retentionDays: deps.retentionDays });
+    const result = route({ message, session, content });
+
+    const replies = result.replies.map((reply) => {
+      const problems = validateOutgoing(reply);
+      if (problems.length === 0) return reply;
+      // Problems name fields/limits only (no user text); content titles are not personal data.
+      logger.error({ problems, screen: result.trace.screen }, 'reply violated WhatsApp limits; sent fallback instead');
+      return text({ to: message.from, isSample: content.isSample }, INVALID_REPLY_FALLBACK);
+    });
+
+    saveSession(db, message.from, result.state, content.sessionMinutes, now);
+    logMessageMeta(deps, message.from, 'inbound', message.type === 'unsupported' ? 'other' : message.type);
+    return { replies, trace: result.trace, isNew: session.isNew };
+  })();
+
+  if (!prepared) {
     logger.info({ provider: provider.name }, 'duplicate message ignored');
     return { duplicate: true, replies: 0 };
   }
 
-  logMessageMeta(deps, message.from, 'inbound', message.type);
-
-  const replies = routeMessage(message, { schoolName: deps.schoolName });
-  for (const reply of replies) {
+  logger.debug({ ...prepared.trace, newSession: prepared.isNew, replies: prepared.replies.length }, 'message routed');
+  for (const reply of prepared.replies) {
     await sendAndLog(deps, reply);
   }
-  return { duplicate: false, replies: replies.length };
+  return { duplicate: false, replies: prepared.replies.length };
 }
 
 /** Processes everything in a parsed webhook. Status updates are acknowledged only (tracking: Phase 5). */
@@ -70,7 +110,7 @@ function logMessageMeta(
   deps: PipelineDeps,
   phone: string,
   direction: 'inbound' | 'outbound',
-  kind: 'text' | 'interactive' | 'template',
+  kind: 'text' | 'interactive' | 'template' | 'other',
 ): void {
   deps.db
     .prepare('INSERT INTO message_log (phone_hash, direction, kind, provider) VALUES (?, ?, ?, ?)')

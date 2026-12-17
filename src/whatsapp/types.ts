@@ -13,7 +13,10 @@ export interface IncomingMessage {
   from: string;
   /** ISO-8601 time the provider says it was sent. */
   timestamp: string;
-  type: 'text' | 'interactive';
+  /** 'unsupported' = anything that is not text or a menu tap (photo, voice note, location…). */
+  type: 'text' | 'interactive' | 'unsupported';
+  /** What kind of unsupported content was sent (type = unsupported), e.g. 'image'. */
+  unsupportedKind?: string;
   /** Free text (type = text). */
   text?: string;
   /** Id of the tapped button / list row (type = interactive). */
@@ -38,10 +41,11 @@ export interface ListSection {
   rows: ListRow[];
 }
 
+// Limits are defined and checked in ./limits.ts.
 export type OutgoingMessage =
   | { to: string; type: 'text'; text: string }
-  | { to: string; type: 'buttons'; body: string; buttons: ReplyButton[] } // max 3 buttons
-  | { to: string; type: 'list'; body: string; buttonLabel: string; sections: ListSection[] } // max 10 rows total
+  | { to: string; type: 'buttons'; body: string; buttons: ReplyButton[]; footer?: string }
+  | { to: string; type: 'list'; body: string; buttonLabel: string; sections: ListSection[]; footer?: string }
   | { to: string; type: 'template'; templateName: string; language: string; params: string[] };
 
 export interface SendResult {

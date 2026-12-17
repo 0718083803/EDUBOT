@@ -27,7 +27,9 @@ export type TranscriptEntry =
 
 const MAX_ENTRIES_PER_PHONE = 200;
 
-/** Simulator webhook payload: { messages: [{ from, text } | { from, replyId, replyTitle? }] } */
+export const UNSUPPORTED_KINDS = ['image', 'audio', 'video', 'document', 'location', 'sticker', 'contacts'] as const;
+
+/** Simulator webhook payload: { messages: [{ from, text } | { from, replyId, replyTitle? } | { from, unsupported }] } */
 export const simulatorInboundSchema = z
   .object({
     id: z.string().min(1).max(100).optional(),
@@ -35,9 +37,10 @@ export const simulatorInboundSchema = z
     text: z.string().min(1).max(4096).optional(),
     replyId: z.string().min(1).max(256).optional(),
     replyTitle: z.string().max(100).optional(),
+    unsupported: z.enum(UNSUPPORTED_KINDS).optional(),
   })
-  .refine((m) => Boolean(m.text) !== Boolean(m.replyId), {
-    message: 'Provide exactly one of "text" or "replyId"',
+  .refine((m) => [m.text, m.replyId, m.unsupported].filter(Boolean).length === 1, {
+    message: 'Provide exactly one of "text", "replyId" or "unsupported"',
   });
 
 const simulatorWebhookSchema = z.object({ messages: z.array(simulatorInboundSchema).min(1).max(50) });
@@ -46,6 +49,7 @@ export type SimulatorInbound = z.infer<typeof simulatorInboundSchema>;
 
 export function toIncomingMessage(input: SimulatorInbound): IncomingMessage {
   const base = { id: input.id ?? `sim-${randomUUID()}`, from: input.from, timestamp: new Date().toISOString() };
+  if (input.unsupported) return { ...base, type: 'unsupported', unsupportedKind: input.unsupported };
   return input.replyId
     ? { ...base, type: 'interactive', replyId: input.replyId, ...(input.replyTitle ? { replyTitle: input.replyTitle } : {}) }
     : { ...base, type: 'text', text: input.text ?? '' };

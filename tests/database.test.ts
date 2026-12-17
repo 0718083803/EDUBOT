@@ -8,7 +8,7 @@ import { purgeExpiredData } from '../src/db/retention.js';
 
 const EXPECTED_TABLES = [
   'admin_roles', 'admin_users', 'attendance', 'audit_log', 'broadcast_recipients', 'broadcasts',
-  'consent_records', 'faqs', 'fees', 'guardian_permissions', 'guardian_verifications', 'guardians',
+  'consent_records', 'faq_categories', 'faqs', 'fees', 'guardian_permissions', 'guardian_verifications', 'guardians',
   'message_log', 'message_templates', 'results', 'schema_migrations', 'sessions', 'students',
   'system_settings', 'webhook_events',
 ];
@@ -41,9 +41,9 @@ describe('migrations', () => {
   });
   afterEach(() => db.close());
 
-  it('applies 001 on a fresh database and creates every table', () => {
+  it('applies all migrations on a fresh database and creates every table', () => {
     const result = runMigrations(db);
-    expect(result.applied).toEqual(['001_initial.sql']);
+    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql']);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
       .map((t) => t.name);
     expect(tables).toEqual(EXPECTED_TABLES);
@@ -53,8 +53,8 @@ describe('migrations', () => {
     runMigrations(db);
     const second = runMigrations(db);
     expect(second.applied).toEqual([]);
-    expect(second.skipped).toEqual(['001_initial.sql']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 1 });
+    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 2 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM admin_roles').get()).toEqual({ n: 3 });
   });
 
