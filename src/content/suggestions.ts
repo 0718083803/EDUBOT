@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { contentWords } from '../bot/search.js';
 import type { DB } from '../db/index.js';
 import { applyContent, parseContent } from './load.js';
+import { rewordAnswer } from './reword.js';
 
 /**
  * The school's approval step for tester suggestions ("teach: ..."): `npm run suggestions`.
@@ -43,9 +44,12 @@ function shorten(text: string, max: number): string {
 export function draftFaq(s: Suggestion) {
   const question = s.question.replace(/\s+/g, ' ').trim().replace(/[?.!\s]*$/, '');
   const words = [...new Set(contentWords(question))].filter((w) => w.length >= 2);
+  const fullQuestion = shorten(capitalise(question), 119) + '?';
   return {
     title: shorten(capitalise(question), 24),
-    question: shorten(capitalise(question), 119) + '?',
+    question: fullQuestion,
+    /** The tester's answer in EDUBOT's own words (same meaning); see reword.ts. */
+    answer: rewordAnswer(fullQuestion, s.answer),
     keywords: words.slice(0, 8),
   };
 }
@@ -76,11 +80,12 @@ export function approveSuggestion(db: DB, id: number, opts: ApproveOptions): { s
   let slug = base;
   for (let n = 2; existing.has(slug); n++) slug = `${base}-${n}`;
 
+  const question = opts.question?.trim() || draft.question;
   topic.faqs.push({
     slug,
-    title: opts.title?.trim() || draft.title,
-    question: opts.question?.trim() || draft.question,
-    answer: opts.answer?.trim() || s.answer,
+    title: capitalise(opts.title?.trim() || draft.title),
+    question,
+    answer: opts.answer?.trim() || (opts.question ? rewordAnswer(question, s.answer) : draft.answer),
     keywords: opts.keywords ?? draft.keywords,
   } as { slug: string });
 
@@ -156,7 +161,11 @@ if (invokedDirectly) {
         const ask = async (label: string, value: string) => (await rl.question(`  ${label} [Enter = "${value}"]: `)).trim() || value;
         const title = await ask('Short title (max 24)', draft.title);
         const question = await ask('Question', draft.question);
-        const answer = await ask('Answer (Enter keeps the tester\'s answer)', s.answer);
+        const reworded = rewordAnswer(question, s.answer);
+        console.log(`  Tester's words: ${s.answer}`);
+        console.log(`  Bot's words:    ${reworded}`);
+        const typed = (await rl.question('  Answer [Enter = bot\'s words, o = tester\'s words, or type your own]: ')).trim();
+        const answer = typed === '' ? reworded : typed.toLowerCase() === 'o' ? s.answer : typed;
         const keywords = (await ask('Keywords, comma-separated', draft.keywords.join(', ')))
           .split(',').map((k) => k.trim()).filter((k) => k.length >= 2);
         try {

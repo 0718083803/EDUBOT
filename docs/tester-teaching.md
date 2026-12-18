@@ -55,6 +55,11 @@ For each suggestion you see the question, the answer and the tester's name, then
 - **a** approve: pick the topic it belongs to, and press Enter to keep the suggested title,
   question, answer and keywords (or type a better one). It's checked like any other content,
   saved into `data/content/school-content.json`, and the bot uses it **straight away**.
+  For the answer you see the **tester's words** and the **bot's words**: the same answer
+  tidied into a full sentence (e.g. *"it's Mr T.Chiwetu"* → *"The principal of the main campus
+  is Mr T. Chiwetu."*). Press Enter for the bot's words, **o** for the tester's words, or type
+  your own. The bot's words never change names, numbers or dates; if no safe rule fits, they're
+  just the tidied tester's words. (This is done with fixed rules, not AI.)
 - **r** reject: it's deleted.
 - **s** skip: decide later. **q** quit.
 

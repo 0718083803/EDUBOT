@@ -147,7 +147,7 @@ describe('10. unavailable information is answered honestly', () => {
     expect(body).toContain(PHONE);
   });
 
-  it.each(['Who is the headmaster?', 'Do you sell textbooks?'])(
+  it.each(['Who is the school chaplain?', 'Do you sell textbooks?'])(
     '"%s" → honest "no confirmed information" with the school number',
     (q) => {
       const body = c.ask(q);
@@ -340,7 +340,8 @@ describe('quality review: search accuracy on the real knowledge base', () => {
     ['Can I pay school fees using EcoCash?', 'answer:fees-how-to-pay'],
     ['How much are primary school fees?', 'answer:fees-primary'],
     ['What are the boarding arrangements?', 'none'], // boarding is unconfirmed either way
-    ['Who is the headmaster?', 'none'],
+    ['Who is the headmaster?', 'answer:taught-principal-main-campus'], // approved tester answer
+    ['Who is the school chaplain?', 'none'],
     ['When does the next term start?', 'answer:life-term-dates'],
     ['How much are uniforms?', 'answer:uniform-price'],
     ['Where can I get the school uniform?', 'clarify:uniform-price,uniform-look'], // shop location is a gap

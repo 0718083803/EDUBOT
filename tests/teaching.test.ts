@@ -190,6 +190,41 @@ describe('school approval (npm run suggestions)', () => {
   });
 });
 
+describe('approved answers in the bot\'s own words', async () => {
+  const { rewordAnswer, tidy } = await import('../src/content/reword.js');
+
+  it.each([
+    ['Who is the principal of the main campus?', "it's Mr T.Chiwetu", 'The principal of the main campus is Mr T. Chiwetu.'],
+    ['Do you have a football team?', 'yes', 'Yes, we have a football team.'],
+    ['Do you have a swimming pool?', 'no', "No, we don't have a swimming pool."],
+    ['Is there a school nurse?', 'yes, at the senior campus', 'Yes, there is a school nurse, at the senior campus.'],
+    ['Does the school have a library?', 'yes', 'Yes, the school has a library.'],
+    ['Where is the uniform shop?', 'its at the senior campus', 'The uniform shop is at the senior campus.'],
+    ['Do you offer computer lessons?', 'yeah every tuesday n thursday', 'Yes, we offer computer lessons, every Tuesday and Thursday.'],
+  ])('%s + %j → %j', (q, a, expected) => expect(rewordAnswer(q, a)).toBe(expected));
+
+  it('keeps the meaning: names, numbers, dates and official wording are not changed', () => {
+    expect(rewordAnswer('What is the motto?', 'In Education We Invest & In God We Trust')).toBe('In Education We Invest & In God We Trust.');
+    expect(tidy('fees r $360 per term, due 12/01/27')).toBe('Fees are $360 per term, due 12/01/27.');
+    expect(rewordAnswer('When do exams start?', 'School starts at 7am. Sport is on Friday.')).toBe('School starts at 7am. Sport is on Friday.');
+    expect(rewordAnswer('Does the school have a football team?', 'Yes, there is a boys team that trains on Wednesdays.')).toBe(
+      'Yes, there is a boys team that trains on Wednesdays.',
+    );
+  });
+
+  it('approving uses the bot\'s words by default, the tester\'s or the school\'s own when chosen', async () => {
+    const { t, say, contentFile } = setup();
+    await say('Who is the sports coach?');
+    await say("teach: it's Mr T.Moyo");
+    const [s] = listSuggestions(t.db);
+    expect(draftFaq(s!).answer).toBe('The sports coach is Mr T. Moyo.');
+    const { slug } = approveSuggestion(t.db, s!.id, { contentFile, topic: 'about', title: 'sports coach' });
+    const faq = JSON.parse(readFileSync(contentFile, 'utf8')).categories.flatMap((c: { faqs: unknown[] }) => c.faqs)
+      .find((f: { slug: string }) => f.slug === slug);
+    expect(faq).toMatchObject({ title: 'Sports coach', answer: 'The sports coach is Mr T. Moyo.' });
+  });
+});
+
 describe('TESTER_NUMBERS setting', () => {
   it('reads numbers with optional names', () => {
     const cfg = loadConfig({ NODE_ENV: 'test', TEACHING_ENABLED: 'true', TESTER_NUMBERS: '+263 77 123 4567=Tendai, 263772345678' });

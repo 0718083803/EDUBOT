@@ -115,7 +115,7 @@
           "slug": "campus-all",
           "title": "Where we are",
           "question": "Where is the school?",
-          "answer": "We have 3 campuses, all in Harare:\n\nForm 3 to Form 6: Senior Campus, 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus, 8619 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (ECD A to Grade 6): Stand No. 14071 Glen View 7.",
+          "answer": "We have 3 campuses, all in Harare:\n\nForm 3 to Form 6: Senior Campus (Campus 1, our main campus), 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus (Campus 2, the junior campus), 8619 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (ECD A to Grade 6): Primary Campus (Campus 3), Stand No. 14071 Glen View 7.",
           "keywords": [
             "where is the school",
             "where are you",
@@ -135,7 +135,7 @@
           "slug": "campus-senior",
           "title": "Senior Campus: Form 3–6",
           "question": "Where is the Form 3 to Form 6 campus?",
-          "answer": "The Senior Campus (Campus 1, our main address) is at 7004 Chikaka Street, Glen Norah A, Harare, near Spaceman Shops. It has Form 3 to Form 6.",
+          "answer": "The Senior Campus (also called Campus 1 or the main campus) is at 7004 Chikaka Street, Glen Norah A, Harare, near Spaceman Shops. It has Form 3 to Form 6.",
           "keywords": [
             "senior campus",
             "campus 1",
@@ -146,14 +146,17 @@
             "form 5 campus",
             "form 6 campus",
             "senior school",
-            "a level campus"
+            "a level campus",
+            "main campus",
+            "campus one",
+            "main school"
           ]
         },
         {
           "slug": "campus-zjc",
           "title": "ZJC Campus: Form 1–2",
           "question": "Where is the Form 1 and Form 2 campus?",
-          "answer": "The ZJC Campus (Campus 2) is at 8619 corner Bindura Road and Chirundu Lane, Glen Norah A, Harare, near Kundai Primary. It has Form 1 and Form 2.",
+          "answer": "The ZJC Campus (also called Campus 2 or the junior campus) is at 8619 corner Bindura Road and Chirundu Lane, Glen Norah A, Harare, near Kundai Primary. It has Form 1 and Form 2.",
           "keywords": [
             "zjc campus",
             "campus 2",
@@ -161,20 +164,26 @@
             "chirundu",
             "kundai",
             "form 1 campus",
-            "form 2 campus"
+            "form 2 campus",
+            "junior campus",
+            "campus two",
+            "junior secondary"
           ]
         },
         {
           "slug": "campus-primary",
           "title": "Primary school campus",
           "question": "Where is Eduvest Primary School?",
-          "answer": "Eduvest Primary School is at Stand No. 14071 Glen View 7, Harare. It has Nursery / ECD A to Grade 6 and opens in January 2027.",
+          "answer": "Eduvest Primary School (Campus 3, the Primary Campus) is at Stand No. 14071 Glen View 7, Harare. It has Nursery / ECD A to Grade 6 and opens in January 2027.",
           "keywords": [
             "primary campus",
             "glen view",
             "where is the primary",
             "primary address",
-            "14071"
+            "14071",
+            "campus 3",
+            "campus three",
+            "eduvest primary"
           ]
         },
         {
@@ -191,6 +200,24 @@
             "telephone",
             "other numbers",
             "cell"
+          ]
+        },
+        {
+          "slug": "taught-principal-main-campus",
+          "title": "The principal",
+          "question": "Who is the principal of the main campus?",
+          "answer": "The principal of the main campus (Senior Campus) is Mr T. Chiwetu.",
+          "keywords": [
+            "principal",
+            "head",
+            "headmaster",
+            "head teacher",
+            "headmistress",
+            "who is the principal",
+            "main campus principal",
+            "head of school",
+            "principal of the main campus",
+            "head of the main campus"
           ]
         }
       ]
