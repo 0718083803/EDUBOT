@@ -43,15 +43,15 @@ export type Router = (input: RouteInput) => RouteOutput;
 export const STALE_OPTION_NOTICE = 'That option is no longer available. Here is the main menu.';
 
 const word = (list: string) => new Set(list.split('|'));
-const GREETINGS = word(
+export const GREETINGS = word(
   'hi|hie|hello|hallo|helo|hey|heya|good morning|good afternoon|good evening|morning|afternoon|evening|' +
     'mhoro|mhoroi|salibonani|sawubona|restart|start over',
 );
 /** Shows the optional topic list. */
-const MENU = word('menu|main menu|home|0|topics|list|options|browse');
+export const MENU = word('menu|main menu|home|0|topics|list|options|browse');
 const BACK = word('back|go back|previous');
-const HELP = word('help|how to use|privacy|info|instructions');
-const CONTACT = word('contact|contact office|contact the office|office|phone|call|telephone|email|phone number');
+export const HELP = word('help|how to use|privacy|info|instructions');
+export const CONTACT = word('contact|contact office|contact the office|office|phone|call|telephone|email|phone number');
 /** Reserved for announcement consent in Phase 5 — never searched. */
 const RESERVED = word('stop|start|unsubscribe|subscribe|opt out|opt in|stop all|cancel');
 /** Words that ask for a learner's own records (Phase 3). */
@@ -78,7 +78,7 @@ export const routeMessage: Router = ({ message, session, content }) => {
 };
 
 /** "my child's results" → records notice; "sports results" or "grade 1 enrolment" → normal search. */
-function asksForStudentRecords(typed: string): boolean {
+export function asksForStudentRecords(typed: string): boolean {
   const tokens = typed.split(' ');
   const record = contentWords(typed).some((w) => STUDENT_RECORD_WORDS.has(w) && w !== 'grade');
   return record && tokens.some((t) => PERSONAL_WORDS.has(t));

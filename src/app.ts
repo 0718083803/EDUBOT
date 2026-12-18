@@ -6,6 +6,7 @@ import type { Logger } from 'pino';
 import type { PipelineDeps } from './bot/pipeline.js';
 import { RateLimiter } from './bot/rateLimit.js';
 import { Teaching } from './bot/teaching.js';
+import { StudentServices } from './students/service.js';
 import type { AppConfig } from './config.js';
 import type { DB } from './db/index.js';
 import { errorHandler, notFoundHandler } from './errors.js';
@@ -35,6 +36,7 @@ export function buildPipelineDeps({ config, db, provider, logger }: AppDeps): Pi
     phoneHashSecret: config.PHONE_HASH_SECRET,
     retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
     limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
+    ...(config.STUDENT_SERVICES_ENABLED ? { students: new StudentServices(config.PHONE_HASH_SECRET) } : {}),
     ...(config.TEACHING_ENABLED && (config.TESTER_NUMBERS === 'all' || config.TESTER_NUMBERS.size > 0)
       ? { teaching: new Teaching(config.TESTER_NUMBERS, config.PHONE_HASH_SECRET) }
       : {}),
@@ -57,7 +59,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(helmet());
 
   app.use(healthRouter(db, provider));
-  app.use(privacyRouter(db, { schoolName: config.SCHOOL_NAME, retentionDays: config.MESSAGE_LOG_RETENTION_DAYS }));
+  app.use(privacyRouter(db, { schoolName: config.SCHOOL_NAME, retentionDays: config.MESSAGE_LOG_RETENTION_DAYS, studentServices: config.STUDENT_SERVICES_ENABLED }));
 
   // Webhook reads its own RAW body — mount before any JSON body parser.
   app.use(webhookRouter(pipeline));

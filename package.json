@@ -21,7 +21,9 @@
     "whatsapp": "npm run build && node --env-file=.env.whatsapp dist/server.js",
     "unanswered": "npm run build && node --env-file=.env.whatsapp dist/db/unanswered.js",
     "unanswered:test": "tsx src/db/unanswered.ts",
-    "suggestions": "npm run build && node --env-file=.env.whatsapp dist/content/suggestions.js"
+    "suggestions": "npm run build && node --env-file=.env.whatsapp dist/content/suggestions.js",
+    "guardians": "tsx src/students/cli.ts",
+    "seed:synthetic": "tsx src/students/seed.ts"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.2.4",

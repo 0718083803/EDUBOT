@@ -6,7 +6,7 @@ import { nextState, type FlowInput, type FlowOutput } from './types.js';
 
 export const HELP_ROWS: ListRow[] = [
   { id: ids.contact(), title: 'Contact the office', description: 'Phone, email and office hours' },
-  { id: ids.studentsSoon(), title: "My child's records", description: 'Coming soon: results, fees and attendance' },
+  { id: ids.studentsSoon(), title: "My child's records", description: 'Results, fees and attendance' },
   { id: ids.help(), title: 'How to use & privacy', description: 'How this service works and what we store' },
 ];
 

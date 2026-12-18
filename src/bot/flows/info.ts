@@ -38,6 +38,7 @@ export function privacyText(retentionDays: number, sessionMinutes: number, schoo
     `• If I can't answer a question, its text is kept for ${UNANSWERED_RETENTION_DAYS} days, WITHOUT your number (other numbers and emails removed), so the school can add the answer.`,
     `• We keep a record that a message was sent or received (date and type), linked to a coded form of your number, for ${days}.`,
     `• What we were talking about is remembered for ${minutes}, so you can ask follow-up questions.`,
+    "• Learners' records are shown only to parents the school has registered and verified with a one-time code from the office. Each look-up is recorded (who, which record, when) for 1 year.",
     '• Never send passwords, PINs or bank card details here.',
   ].join('\n');
 }

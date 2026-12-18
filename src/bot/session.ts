@@ -29,6 +29,19 @@ export const sessionStateSchema = z.object({
   /** Consecutive "couldn't find an answer" replies. */
   misses: z.number().int().min(0).max(1000),
   greeted: z.boolean(),
+  /**
+   * Student services (Phase 3): which step the guardian is on and which learner they chose.
+   * IDs and step only, never codes or record content. NEVER proof of access: every record
+   * request re-checks permission (students/access.ts).
+   */
+  stu: z
+    .object({
+      step: z.enum(['code', 'consent', 'child', 'record']),
+      want: z.enum(['results', 'fees', 'attendance']).optional(),
+      childId: z.number().int().positive().optional(),
+      offered: z.array(z.number().int().positive()).max(10).optional(),
+    })
+    .optional(),
 });
 
 export type SessionState = z.infer<typeof sessionStateSchema>;

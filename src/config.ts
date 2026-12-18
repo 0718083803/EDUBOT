@@ -38,6 +38,13 @@ export const configSchema = z
       .transform((v) => v === 'true'),
     CONTENT_FILE: z.string().min(1).default('data/content/school-content.json'),
 
+    /** Phase 3 student services. Off unless switched on; see superRefine for the safety checks. */
+    STUDENT_SERVICES_ENABLED: z
+      .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
+      .transform((v) => v === 'true'),
+    /** Production only: reference of the school's written approval to use real student data. */
+    STUDENT_DATA_APPROVAL_REF: optionalString,
+
     /** Tester teaching: listed testers can suggest answers with "teach: ...". On until switched off. */
     TEACHING_ENABLED: z
       .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
@@ -85,6 +92,20 @@ export const configSchema = z
       if (cfg.META_PHONE_NUMBER_ID && !/^\d{5,30}$/.test(cfg.META_PHONE_NUMBER_ID)) {
         ctx.addIssue({ code: 'custom', path: ['META_PHONE_NUMBER_ID'], message: 'must be the numeric Phone Number ID from Meta (not the phone number)' });
       }
+    }
+    if (cfg.STUDENT_SERVICES_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STUDENT_SERVICES_ENABLED'],
+        message: 'student services cannot run on the linked WhatsApp mode (it cannot always see the sender\'s real number)',
+      });
+    }
+    if (cfg.STUDENT_SERVICES_ENABLED && cfg.NODE_ENV === 'production' && !cfg.STUDENT_DATA_APPROVAL_REF) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STUDENT_DATA_APPROVAL_REF'],
+        message: 'required in production: the school\'s written approval to use real student data',
+      });
     }
     if (cfg.NODE_ENV === 'production' && cfg.WHATSAPP_PROVIDER === 'simulator') {
       ctx.addIssue({

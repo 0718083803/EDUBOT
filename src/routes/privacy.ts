@@ -11,14 +11,26 @@ import { UNANSWERED_RETENTION_DAYS } from '../db/unanswered.js';
  *
  * ⚠️ The school must approve this wording before it is published (see docs/meta-setup.md).
  */
-export function privacyRouter(db: DB, opts: { schoolName: string; retentionDays: number }): Router {
+export function privacyRouter(db: DB, opts: { schoolName: string; retentionDays: number; studentServices?: boolean }): Router {
   const router = Router();
   router.get('/privacy', (_req, res) => {
     const ctx = loadBotContext(db, opts);
-    res.type('html').send(privacyPage(ctx.schoolName, ctx.retentionDays, ctx.sessionMinutes, ctx.profile));
+    res.type('html').send(privacyPage(ctx.schoolName, ctx.retentionDays, ctx.sessionMinutes, ctx.profile, opts.studentServices ?? false));
   });
   return router;
 }
+
+/** Shown only when STUDENT_SERVICES_ENABLED. Must match what src/students/ actually does. */
+const STUDENT_SERVICES_ITEMS = `
+  <li><strong>Learners' records</strong> (results, fee balances, attendance) are shown only to a
+  parent or guardian the school has registered for that learner, from the WhatsApp number the
+  school has on file, after they enter a one-time code from the school office and agree to receive
+  records here. Only records the school has published are shown. Verification lasts 90 days.
+  Type <em>stop records</em> at any time to stop.</li>
+  <li>Each time records are looked at, we record <strong>who looked, which learner, which type of
+  record and when</strong> (not the record itself) for <strong>1 year</strong>, so the school can
+  check that records are only seen by the right people. Verification codes are stored only in a
+  scrambled (hashed) form.</li>`;
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -28,6 +40,7 @@ export function privacyPage(
   retentionDays: number,
   sessionMinutes: number,
   profile: { officePhone: string; officeEmail: string; schoolAddress: string },
+  studentServices = false,
 ): string {
   const name = esc(schoolName);
   const contact = [
@@ -71,11 +84,14 @@ happens to your information when you message it.</p>
   <em>teach:</em> are kept with the question and the tester's name (not their number) until the
   school approves or rejects them, and for at most <strong>${SUGGESTION_RETENTION_DAYS} days</strong>.
   A suggestion is never shown to anyone unless the school approves it.</li>
+${studentServices ? STUDENT_SERVICES_ITEMS : ''}
 </ul>
 
 <h2>What EDUBOT does not do</h2>
 <ul>
-  <li>It does not show or collect learners' records, results, fee balances or attendance.</li>
+  ${studentServices
+    ? "<li>It never shows a learner's records to anyone the school has not registered and verified for that learner.</li>"
+    : "<li>It does not show or collect learners' records, results, fee balances or attendance.</li>"}
   <li>It does not send marketing or announcements.</li>
   <li>It does not sell or share your information for advertising.</li>
 </ul>

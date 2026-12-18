@@ -6,9 +6,9 @@ school's number through the Meta WhatsApp Cloud API (see [Going live](#going-liv
 
 > **Status: Phase 2 and 2.5 complete** (natural-language search with spelling correction, several
 > questions per message, unanswered-question record, tester teaching with school approval).
-> **Next: Phase 3 (student services) on synthetic data only.** Parents
+> **Phase 3 (student services) is built, off by default and tested on synthetic data only.** Parents
 > can browse school information by topic, type questions, find office contacts and read how the
-> service handles their data. Student services, the admin dashboard and broadcasts come in later phases.
+> service handles their data. The admin dashboard and broadcasts come in later phases.
 
 ---
 
@@ -101,7 +101,7 @@ information: [docs/managing-content.md](docs/managing-content.md).** In short: e
 | The reply ("Form 1", "primary", "2") | The chosen answer |
 | A follow-up ("and for primary?") | Answered using the previous topic |
 | Something the school hasn't confirmed | *"I don't currently have confirmed information about that on WhatsApp. Please contact the school on …"* |
-| "my child's results" | Student records are coming soon (Phase 3); never answered from FAQs |
+| "my child's results" | Student services (Phase 3, off by default): code from the office, consent, then the child's published records. See [docs/student-services.md](docs/student-services.md) |
 | "contact" / "how do I contact the school?" | Office contact details |
 | "menu" / "topics" | *Optional* topic list to browse (tap shortcuts) |
 | "help" | How to use the service, and the privacy notice |

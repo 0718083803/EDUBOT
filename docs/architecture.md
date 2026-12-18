@@ -190,3 +190,22 @@ deactivated, not deleted. `"sample": true` files must use placeholder contacts o
 ## Roadmap
 
 See README. Each phase is planned, reviewed and approved separately.
+
+## Student services (Phase 3)
+
+`src/students/` handles verified guardian access to published records. It is off unless
+`STUDENT_SERVICES_ENABLED=true`, and refused on the linked provider.
+
+- `service.ts`: the conversation (code → consent → child → record). The pipeline calls it
+  **before** the normal router, inside the same message transaction. It returns `null` for
+  anything that isn't part of the flow, so the normal bot answers. Outcomes are `students:*`,
+  so they never reach the unanswered list or teaching.
+- `access.ts`: `canView()` is the **only** decision point, run on every record request. It
+  checks the guardian status, verification age, consent, the per-learner and per-type permission,
+  and that the learner is active. `logAccess()` writes `record_access_log` (IDs and outcome only).
+- `verification.ts`: HMAC-hashed 6-digit codes (72 h, 5 tries, reissue cancels), 90-day verification.
+- `records.ts`: reads `published = 1` rows only, formatted within WhatsApp limits.
+- `admin.ts` / `cli.ts`: staff actions (`npm run guardians`), audited. `seed.ts`: synthetic data.
+
+The session keeps `stu: { step, want?, childId?, offered? }` for navigation only.
+See [student-services.md](student-services.md).

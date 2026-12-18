@@ -2,10 +2,12 @@ import type { Logger } from 'pino';
 import type { DB } from '../db/index.js';
 import { recordUnanswered } from '../db/unanswered.js';
 import { contentWords } from './search.js';
+import type { StudentServices } from '../students/service.js';
 import type { Teaching } from './teaching.js';
 
 /** Outcomes of a typed question (search answer, choice, several answers, or "don't know"). */
-const isQuestionOutcome = (outcome: string) => outcome.startsWith('search:') || outcome === 'none';
+const isQuestionOutcome = (outcome: string) =>
+  (outcome.startsWith('search:') && outcome !== 'search:students') || outcome === 'none';
 import { safeError } from '../logger.js';
 import { hashPhone } from '../phone.js';
 import { validateOutgoing } from '../whatsapp/limits.js';
@@ -33,6 +35,8 @@ export interface PipelineDeps {
   limiter?: RateLimiter;
   /** Tester teaching (TEACHING_ENABLED). Absent = switched off. */
   teaching?: Teaching;
+  /** Phase 3 student services (STUDENT_SERVICES_ENABLED). Absent = "coming soon". */
+  students?: StudentServices;
 }
 
 export interface HandleResult {
@@ -101,7 +105,8 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
       };
     }
 
-    const result = route({ message, session, content });
+    // Student services first (verification, consent, records); otherwise the normal bot.
+    const result = deps.students?.handle({ db, message, session, content, now }) ?? route({ message, session, content });
 
     const replies = result.replies.map((reply) => {
       const problems = validateOutgoing(reply);
