@@ -17,24 +17,33 @@
     "content:check": "tsx src/content/load.ts --check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "whatsapp": "npm run build && node --env-file=.env.whatsapp dist/server.js"
   },
   "dependencies": {
+    "@whiskeysockets/baileys": "^7.2.4",
     "better-sqlite3": "^13.2.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
     "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/qrcode-terminal": "^0.12.2",
     "@types/supertest": "^7.2.1",
     "supertest": "^7.3.2",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@whiskeysockets/baileys": {
+      "better-sqlite3": "$better-sqlite3"
+    }
   }
 }

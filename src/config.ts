@@ -20,7 +20,9 @@ export const configSchema = z
     MESSAGE_LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(90),
     PHONE_HASH_SECRET: z.string().min(16).default('dev-only-change-me-please'),
 
-    WHATSAPP_PROVIDER: z.enum(['simulator', 'meta']).default('simulator'),
+    WHATSAPP_PROVIDER: z.enum(['simulator', 'meta', 'linked']).default('simulator'),
+    /** linked provider only: folder holding the WhatsApp login keys (keep private, never commit). */
+    WA_AUTH_DIR: z.string().min(1).default('data/wa-auth'),
 
     META_ACCESS_TOKEN: optionalString,
     META_PHONE_NUMBER_ID: optionalString,

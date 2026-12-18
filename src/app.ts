@@ -20,6 +20,21 @@ export interface AppDeps {
   db: DB;
   provider: WhatsAppProvider;
   logger: Logger;
+  /** Share one pipeline (and rate limiter) with the linked-WhatsApp listener. */
+  pipeline?: PipelineDeps;
+}
+
+/** The dependencies every incoming message is processed with (webhook, simulator and linked WhatsApp). */
+export function buildPipelineDeps({ config, db, provider, logger }: AppDeps): PipelineDeps {
+  return {
+    db,
+    provider,
+    logger,
+    schoolName: config.SCHOOL_NAME,
+    phoneHashSecret: config.PHONE_HASH_SECRET,
+    retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
+    limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
+  };
 }
 
 export const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -30,15 +45,7 @@ export const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'p
  */
 export function createApp(deps: AppDeps): Express {
   const { config, db, provider, logger } = deps;
-  const pipeline: PipelineDeps = {
-    db,
-    provider,
-    logger,
-    schoolName: config.SCHOOL_NAME,
-    phoneHashSecret: config.PHONE_HASH_SECRET,
-    retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
-    limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
-  };
+  const pipeline = deps.pipeline ?? buildPipelineDeps(deps);
 
   const app = express();
   app.disable('x-powered-by');

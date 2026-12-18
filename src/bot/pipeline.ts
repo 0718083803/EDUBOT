@@ -69,7 +69,11 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
 
   const prepared = db.transaction(() => {
     const inserted = db
-      .prepare('INSERT OR IGNORE INTO webhook_events (provider, event_id, event_type) VALUES (?, ?, ?)')
+      // ON CONFLICT ignores ONLY a repeated (provider, event_id). "INSERT OR IGNORE" would also
+      // silently skip rows that break a CHECK rule and make them look like duplicates.
+      .prepare(
+        'INSERT INTO webhook_events (provider, event_id, event_type) VALUES (?, ?, ?) ON CONFLICT (provider, event_id) DO NOTHING',
+      )
       .run(provider.name, message.id, 'message');
     if (inserted.changes === 0) return null;
 

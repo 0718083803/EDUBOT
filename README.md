@@ -201,5 +201,9 @@ Each phase is reviewed and approved before the next begins.
    not in EDUBOT; EDUBOT only needs the *Phone number ID*), permanent token, app secret, webhook,
    privacy policy, Live mode.
 
+**While Meta verification is pending:** [docs/linked-whatsapp.md](docs/linked-whatsapp.md) runs EDUBOT from
+this PC on a **spare** WhatsApp number linked like WhatsApp Web (`npm run whatsapp`). It's unofficial,
+the number can be banned, and it's temporary.
+
 What is live: school information and FAQs. Student records and announcements stay switched off
 until their phases are approved.

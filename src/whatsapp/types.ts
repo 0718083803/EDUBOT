@@ -3,7 +3,8 @@
  * each provider translates to/from its own wire format.
  */
 
-export type ProviderName = 'simulator' | 'meta';
+/** linked = temporary WhatsApp Web–style link on a spare number (see docs/linked-whatsapp.md). */
+export type ProviderName = 'simulator' | 'meta' | 'linked';
 
 /** A message received from a WhatsApp user. */
 export interface IncomingMessage {

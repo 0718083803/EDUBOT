@@ -1,5 +1,8 @@
 import dotenv from 'dotenv';
-import { createApp } from './app.js';
+import { buildPipelineDeps, createApp } from './app.js';
+import { handleIncoming } from './bot/pipeline.js';
+import { safeError } from './logger.js';
+import { LinkedDeviceProvider } from './whatsapp/linked.js';
 import { resolve } from 'node:path';
 import { ConfigError, isMetaConfigured, loadConfig } from './config.js';
 import { applyContent, readContentFile } from './content/load.js';
@@ -63,7 +66,20 @@ runPurge();
 const purgeTimer = setInterval(runPurge, 24 * 60 * 60 * 1000);
 purgeTimer.unref();
 
-const app = createApp({ config, db, provider, logger });
+const pipeline = buildPipelineDeps({ config, db, provider, logger });
+const app = createApp({ config, db, provider, logger, pipeline });
+
+if (provider instanceof LinkedDeviceProvider) {
+  logger.warn('TEMPORARY linked WhatsApp mode: use a spare number only (see docs/linked-whatsapp.md)');
+  provider
+    .start(async (message) => {
+      await handleIncoming(pipeline, message);
+    }, logger)
+    .catch((err: unknown) => {
+      logger.error({ error: safeError(err) }, 'could not start linked WhatsApp');
+      process.exit(1);
+    });
+}
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, provider: provider.name, env: config.NODE_ENV }, 'EDUBOT server started');
   if (provider.name === 'simulator') {
@@ -74,6 +90,7 @@ const server = app.listen(config.PORT, () => {
 const shutdown = (signal: string) => {
   logger.info({ signal }, 'shutting down');
   clearInterval(purgeTimer);
+  if (provider instanceof LinkedDeviceProvider) provider.stop();
   server.close(() => {
     db.close();
     process.exit(0);

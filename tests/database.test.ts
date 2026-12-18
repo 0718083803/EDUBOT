@@ -43,7 +43,7 @@ describe('migrations', () => {
 
   it('applies all migrations on a fresh database and creates every table', () => {
     const result = runMigrations(db);
-    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql']);
+    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql']);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
       .map((t) => t.name);
     expect(tables).toEqual(EXPECTED_TABLES);
@@ -53,8 +53,8 @@ describe('migrations', () => {
     runMigrations(db);
     const second = runMigrations(db);
     expect(second.applied).toEqual([]);
-    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 2 });
+    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 3 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM admin_roles').get()).toEqual({ n: 3 });
   });
 
