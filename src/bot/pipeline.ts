@@ -1,5 +1,7 @@
 import type { Logger } from 'pino';
 import type { DB } from '../db/index.js';
+import { recordUnanswered } from '../db/unanswered.js';
+import type { Teaching } from './teaching.js';
 import { safeError } from '../logger.js';
 import { hashPhone } from '../phone.js';
 import { validateOutgoing } from '../whatsapp/limits.js';
@@ -25,6 +27,8 @@ export interface PipelineDeps {
   clock?: () => Date;
   /** Per-phone flood protection. Optional so unit tests can leave it out. */
   limiter?: RateLimiter;
+  /** Tester teaching (TEACHING_ENABLED). Absent = switched off. */
+  teaching?: Teaching;
 }
 
 export interface HandleResult {
@@ -79,6 +83,20 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
 
     const session = loadSession(db, message.from, now);
     const content = loadBotContext(db, { schoolName: deps.schoolName, retentionDays: deps.retentionDays });
+
+    // A tester's "teach: ..." is saved as a suggestion for the school; the session is left as is.
+    const teachReply =
+      message.type === 'text' && message.text && deps.teaching ? deps.teaching.handle(db, message.from, message.text, now) : null;
+    if (teachReply !== null) {
+      logMessageMeta(deps, message.from, 'inbound', 'text');
+      return {
+        replies: [text({ to: message.from, isSample: content.isSample }, teachReply)],
+        trace: { screen: session.state.screen, outcome: 'teach' },
+        isNew: session.isNew,
+        unanswered: undefined,
+      };
+    }
+
     const result = route({ message, session, content });
 
     const replies = result.replies.map((reply) => {
@@ -90,8 +108,9 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
     });
 
     saveSession(db, message.from, result.state, content.sessionMinutes, now);
+    if (result.unanswered?.length) recordUnanswered(db, result.unanswered, now);
     logMessageMeta(deps, message.from, 'inbound', message.type === 'unsupported' ? 'other' : message.type);
-    return { replies, trace: result.trace, isNew: session.isNew };
+    return { replies, trace: result.trace, isNew: session.isNew, unanswered: result.unanswered };
   })();
 
   if (!prepared) {
@@ -99,6 +118,7 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
     return { duplicate: true, replies: 0 };
   }
 
+  if (deps.teaching && prepared.unanswered?.length) deps.teaching.remember(message.from, prepared.unanswered, now);
   logger.debug({ ...prepared.trace, newSession: prepared.isNew, replies: prepared.replies.length }, 'message routed');
   for (const reply of prepared.replies) {
     await sendAndLog(deps, reply);

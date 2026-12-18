@@ -1,3 +1,4 @@
+import { UNANSWERED_RETENTION_DAYS } from '../../db/unanswered.js';
 import { text } from '../messages.js';
 import { nextState, type FlowInput, type FlowOutput } from './types.js';
 
@@ -33,7 +34,8 @@ export function privacyText(retentionDays: number, sessionMinutes: number, schoo
     `Replies are automatic. For anything urgent, contact ${schoolName} directly.`,
     '',
     '*Your privacy*',
-    "• We don't store the text of your messages.",
+    "• We don't store the text of messages we answer.",
+    `• If I can't answer a question, its text is kept for ${UNANSWERED_RETENTION_DAYS} days, WITHOUT your number (other numbers and emails removed), so the school can add the answer.`,
     `• We keep a record that a message was sent or received (date and type), linked to a coded form of your number, for ${days}.`,
     `• What we were talking about is remembered for ${minutes}, so you can ask follow-up questions.`,
     '• Never send passwords, PINs or bank card details here.',

@@ -283,7 +283,8 @@ describe('privacy text follows the real settings', () => {
     const body = bodyOf(conv.last.replies.at(-1));
     expect(body).toContain('for 45 days');
     expect(body).toContain('remembered for 15 minutes');
-    expect(body).toContain("We don't store the text of your messages");
+    expect(body).toContain("We don't store the text of messages we answer");
+    expect(body).toContain('kept for 30 days, WITHOUT your number');
     expect(body).toContain(privacyText(45, 15, 'EduVest'));
   });
 });

@@ -222,3 +222,27 @@ Ask the school administration for these. When they arrive, update the matching a
 | Transport routes, pick-up points, fees | `life-transport` |
 | Boarding (yes / no) | `life-boarding` |
 | Clubs and sports offered, school rules, uniform shop location | `life-sport`, `uniform-price`, new FAQs |
+
+## Finding out what to add: questions EDUBOT couldn't answer
+
+When EDUBOT can't answer a question, it keeps the question for **30 days** so you can see what
+parents ask about. It's stored **without the parent's phone number**, and numbers and email
+addresses inside the question are removed first. Answered questions are never stored.
+
+See the list (most asked first). For the WhatsApp bot running on this PC:
+
+```powershell
+npm run unanswered
+```
+
+For the test chat (simulator):
+
+```powershell
+npm run unanswered:test
+```
+
+Add a number for a shorter period, e.g. the last 7 days: `npm run unanswered -- 7`.
+
+Then add the missing information to `data/content/school-content.json` (sections above), check it
+with `npm run content:check`, and restart the bot. Only add information the school has
+confirmed. If the answer is "we don't offer that", that's worth adding too.

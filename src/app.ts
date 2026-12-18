@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { Logger } from 'pino';
 import type { PipelineDeps } from './bot/pipeline.js';
 import { RateLimiter } from './bot/rateLimit.js';
+import { Teaching } from './bot/teaching.js';
 import type { AppConfig } from './config.js';
 import type { DB } from './db/index.js';
 import { errorHandler, notFoundHandler } from './errors.js';
@@ -34,6 +35,7 @@ export function buildPipelineDeps({ config, db, provider, logger }: AppDeps): Pi
     phoneHashSecret: config.PHONE_HASH_SECRET,
     retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
     limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
+    ...(config.TEACHING_ENABLED && config.TESTER_NUMBERS.size > 0 ? { teaching: new Teaching(config.TESTER_NUMBERS) } : {}),
   };
 }
 

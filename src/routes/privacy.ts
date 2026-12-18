@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { loadBotContext } from '../bot/content.js';
 import type { DB } from '../db/index.js';
+import { SUGGESTION_RETENTION_DAYS } from '../bot/teaching.js';
+import { UNANSWERED_RETENTION_DAYS } from '../db/unanswered.js';
 
 /**
  * Public privacy notice at GET /privacy — Meta requires a privacy policy URL before the app can
@@ -53,14 +55,22 @@ happens to your information when you message it.</p>
 
 <h2>What we keep</h2>
 <ul>
-  <li><strong>We do not store the text of your messages.</strong> Each message is read to choose
-  an answer and is then discarded.</li>
+  <li><strong>We do not store the text of messages the assistant answers.</strong> Each message
+  is read to choose an answer and is then discarded.</li>
+  <li><strong>Questions the assistant cannot answer</strong> are kept for
+  <strong>${UNANSWERED_RETENTION_DAYS} days</strong> so the school can see which information to add.
+  They are stored <strong>without your phone number</strong>, and any phone numbers, other long
+  numbers and email addresses in them are removed first. They are then deleted automatically.</li>
   <li>We keep a record that a message was sent or received (the date and the type of message),
   linked to a coded (hashed) form of your phone number, for <strong>${retentionDays} days</strong>.
   It is then deleted automatically. We use it to check that the service works and how much it is used.</li>
   <li>To understand follow-up questions, EDUBOT remembers where you are in the conversation
   (for example which topic you last asked about) for <strong>${sessionMinutes} minutes</strong>.
   This is linked to your phone number and deleted when it expires.</li>
+  <li><strong>School-appointed testers only:</strong> answers a tester suggests with
+  <em>teach:</em> are kept with the question and the tester's name (not their number) until the
+  school approves or rejects them, and for at most <strong>${SUGGESTION_RETENTION_DAYS} days</strong>.
+  A suggestion is never shown to anyone unless the school approves it.</li>
 </ul>
 
 <h2>What EDUBOT does not do</h2>

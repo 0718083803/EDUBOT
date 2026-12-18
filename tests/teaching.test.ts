@@ -1,0 +1,184 @@
+import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { handleIncoming } from '../src/bot/pipeline.js';
+import { parseTeach, Teaching, TEACH_REPLIES } from '../src/bot/teaching.js';
+import { loadConfig } from '../src/config.js';
+import { applyContent, readContentFile } from '../src/content/load.js';
+import { approveSuggestion, draftFaq, listSuggestions, rejectSuggestion } from '../src/content/suggestions.js';
+import { purgeExpiredData } from '../src/db/retention.js';
+import type { SimulatorProvider } from '../src/whatsapp/simulator.js';
+import { makeTestContext, TEST_PHONE, TEST_PHONE_2 } from './helpers.js';
+
+const TESTER = TEST_PHONE;
+const PARENT = TEST_PHONE_2;
+
+function setup(teachingOn = true) {
+  const dir = mkdtempSync(join(tmpdir(), 'edubot-teach-'));
+  const contentFile = join(dir, 'content.json');
+  copyFileSync('data/content/school-content.json', contentFile);
+  const t = makeTestContext();
+  applyContent(t.db, readContentFile(contentFile));
+  const teaching = teachingOn ? new Teaching(new Map([[TESTER, 'Tendai']])) : undefined;
+  let clock = new Date('2026-12-18T10:00:00Z');
+  const deps = {
+    db: t.db, provider: t.provider, logger: t.logger, schoolName: 'EduVest',
+    phoneHashSecret: t.config.PHONE_HASH_SECRET, retentionDays: 90, clock: () => clock,
+    ...(teaching ? { teaching } : {}),
+  };
+  let n = 0;
+  const sim = t.provider as SimulatorProvider;
+  const say = async (text: string, from = TESTER) => {
+    await handleIncoming(deps, { id: `t${++n}`, from, timestamp: '', type: 'text', text });
+    return JSON.stringify(sim.transcript(from).at(-1));
+  };
+  const later = (minutes: number) => { clock = new Date(clock.getTime() + minutes * 60_000); };
+  return { t, say, later, contentFile };
+}
+
+const QUESTION = 'Does the school have a football team?';
+const ANSWER = 'Yes, there is a boys football team that trains on Wednesdays.';
+
+describe('parseTeach', () => {
+  it.each([
+    ['teach: Yes we do', 'Yes we do'],
+    ['Teach - Yes', 'Yes'],
+    ['TEACH:   two\nlines ', 'two\nlines'],
+    ['teach:', ''],
+  ])('%j → %j', (input, expected) => expect(parseTeach(input)).toBe(expected));
+  it.each(['teacher fees', 'who teaches form 1', 'teach me maths', 'hi'])('%j is not a command', (input) =>
+    expect(parseTeach(input)).toBeNull());
+});
+
+describe('tester teaching', () => {
+  it('a tester teaches after an unanswered question: saved for approval, with the name only', async () => {
+    const { t, say } = setup();
+    expect(await say(QUESTION)).toContain("don't currently have confirmed information");
+    expect(await say(`teach: ${ANSWER}`)).toContain('sent your answer to the school for approval');
+    const rows = listSuggestions(t.db);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ question: QUESTION, answer: ANSWER, tester: 'Tendai' });
+    expect(JSON.stringify(rows)).not.toContain(TESTER.slice(1));
+  });
+
+  it('a suggestion is NEVER used before approval, not even for the tester', async () => {
+    const { say } = setup();
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    expect(await say(QUESTION)).not.toContain('Wednesdays');
+    expect(await say(QUESTION, PARENT)).not.toContain('Wednesdays');
+  });
+
+  it('a parent (not a tester) cannot teach', async () => {
+    const { t, say } = setup();
+    await say(QUESTION, PARENT);
+    expect(await say(`teach: ${ANSWER}`, PARENT)).not.toContain('approval');
+    expect(listSuggestions(t.db)).toEqual([]);
+  });
+
+  it('with teaching switched off, nobody can teach', async () => {
+    const { t, say } = setup(false);
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    expect(listSuggestions(t.db)).toEqual([]);
+  });
+
+  it('needs a recent unanswered question first (30 minutes)', async () => {
+    const { t, say, later } = setup();
+    expect(await say(`teach: ${ANSWER}`)).toContain('first ask the question');
+    await say('How much are form 1 fees?'); // answered: nothing to teach
+    expect(await say(`teach: ${ANSWER}`)).toContain('first ask the question');
+    await say(QUESTION);
+    later(31);
+    expect(await say(`teach: ${ANSWER}`)).toContain('first ask the question');
+    expect(listSuggestions(t.db)).toEqual([]);
+  });
+
+  it('rejects an empty or too-long answer', async () => {
+    const { t, say } = setup();
+    await say(QUESTION);
+    expect(await say('teach:')).toContain('write the answer after');
+    expect(await say(`teach: ${'x'.repeat(900)}`)).toContain('too long');
+    expect(listSuggestions(t.db)).toEqual([]);
+  });
+
+  it('removes numbers from the stored question; never logs question or answer', async () => {
+    const { t, say } = setup();
+    await say('is the football coach on 0771234567 the right person?');
+    await say('teach: Zebra answer text');
+    expect(listSuggestions(t.db)[0]!.question).not.toContain('0771234567');
+    expect(t.output.text).not.toContain('Zebra');
+    expect(t.output.text).not.toContain('football');
+  });
+
+  it('undecided suggestions are deleted after 60 days', async () => {
+    const { t, say } = setup();
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    expect(purgeExpiredData(t.db, 90, new Date('2027-02-01T00:00:00Z')).suggestions).toBe(0);
+    expect(purgeExpiredData(t.db, 90, new Date('2027-02-17T11:00:00Z')).suggestions).toBe(1);
+  });
+});
+
+describe('school approval (npm run suggestions)', () => {
+  it('approving adds a validated FAQ to the content file and the bot answers it', async () => {
+    const { t, say, contentFile } = setup();
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    const [s] = listSuggestions(t.db);
+    const { slug } = approveSuggestion(t.db, s!.id, { contentFile, topic: 'school-life', keywords: ['football', 'football team', 'soccer'] });
+    expect(listSuggestions(t.db)).toEqual([]);
+    const saved = JSON.parse(readFileSync(contentFile, 'utf8'));
+    const faq = saved.categories.find((c: { slug: string }) => c.slug === 'school-life').faqs.find((f: { slug: string }) => f.slug === slug);
+    expect(faq).toMatchObject({ answer: ANSWER, question: 'Does the school have a football team?' });
+    expect(await say(QUESTION, PARENT)).toContain('Wednesdays');
+    expect(await say('is there a football team', PARENT)).toContain('Wednesdays');
+  });
+
+  it('an invalid approval changes nothing', async () => {
+    const { t, say, contentFile } = setup();
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    const [s] = listSuggestions(t.db);
+    const before = readFileSync(contentFile, 'utf8');
+    expect(() => approveSuggestion(t.db, s!.id, { contentFile, topic: 'no-such-topic' })).toThrow(/no topic/);
+    expect(() => approveSuggestion(t.db, s!.id, { contentFile, topic: 'school-life', title: 'x'.repeat(40) })).toThrow();
+    expect(readFileSync(contentFile, 'utf8')).toBe(before);
+    expect(listSuggestions(t.db)).toHaveLength(1);
+  });
+
+  it('rejecting deletes the suggestion', async () => {
+    const { t, say } = setup();
+    await say(QUESTION);
+    await say(`teach: ${ANSWER}`);
+    rejectSuggestion(t.db, listSuggestions(t.db)[0]!.id);
+    expect(listSuggestions(t.db)).toEqual([]);
+    expect(() => rejectSuggestion(t.db, 999)).toThrow(/no suggestion/);
+  });
+
+  it('drafts a short title, a question and keywords that pass the content rules', () => {
+    const draft = draftFaq({ id: 1, question: 'do you have a chess club for the junior learners at the school', answer: 'x', tester: 'T', created_at: '' });
+    expect(draft.title.length).toBeLessThanOrEqual(24);
+    expect(draft.question).toMatch(/^Do you have a chess club.*\?$/);
+    expect(draft.keywords).toContain('chess');
+  });
+});
+
+describe('TESTER_NUMBERS setting', () => {
+  it('reads numbers with optional names', () => {
+    const cfg = loadConfig({ NODE_ENV: 'test', TEACHING_ENABLED: 'true', TESTER_NUMBERS: '+263 77 123 4567=Tendai, 263772345678' });
+    expect([...cfg.TESTER_NUMBERS]).toEqual([['+263771234567', 'Tendai'], ['+263772345678', 'Tester 2']]);
+    expect(cfg.TEACHING_ENABLED).toBe(true);
+  });
+
+  it('is off by default, and a bad number is reported without echoing it', () => {
+    expect(loadConfig({ NODE_ENV: 'test' }).TEACHING_ENABLED).toBe(false);
+    expect(() => loadConfig({ NODE_ENV: 'test', TESTER_NUMBERS: '0771234567' })).toThrow(/entry 1 is not a phone number/);
+    try { loadConfig({ NODE_ENV: 'test', TESTER_NUMBERS: '0771234567' }); } catch (e) { expect(String(e)).not.toContain('0771234567'); }
+  });
+
+  it('the tester is told the answer waits for approval', () => {
+    expect(TEACH_REPLIES.saved).toContain("won't use it until the school approves it");
+  });
+});

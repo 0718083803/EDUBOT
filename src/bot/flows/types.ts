@@ -18,6 +18,8 @@ export interface FlowOutput {
   state: Omit<SessionState, 'options'>;
   /** Non-sensitive outcome label for logs (never contains user text). */
   outcome: string;
+  /** Question text the bot could not answer, for the unanswered-questions record. NEVER logged. */
+  unanswered?: string[];
 }
 
 /** Base state for a new screen: keeps greeted/misses, clears screen-specific fields. */

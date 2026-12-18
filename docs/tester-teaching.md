@@ -1,0 +1,64 @@
+# Tester teaching: testers suggest answers, the school approves them
+
+Up to about 5 trusted testers can teach EDUBOT answers it doesn't know yet. **Nothing a tester
+sends is ever shown to anyone until you approve it.**
+
+## Before you start
+
+- Testers may be students. **Get a teacher's OK first**, and remind every tester:
+  - only send information the school has confirmed;
+  - never send personal details (their own or anyone else's: names, phone numbers, ID numbers,
+    marks, fee balances).
+- Only the tester's **name** is saved with a suggestion, not their number.
+
+## Switch it on (PC bot)
+
+1. Open `.env.whatsapp` in Notepad and add (or change) these two lines:
+   ```
+   TEACHING_ENABLED=true
+   TESTER_NUMBERS=+263771234567=Tendai, +263772345678=Mr Moyo
+   ```
+   Use international format (+263…), separate testers with commas. The name after `=` is
+   optional and is what you'll see in the approval list.
+2. Restart the bot: in the EDUBOT WhatsApp window press **Ctrl+C**, then `npm run whatsapp`.
+
+It stays on until you switch it off: set `TEACHING_ENABLED=false` and restart.
+
+## How a tester teaches
+
+1. Ask the bot a question it can't answer (it replies that it doesn't have confirmed information).
+2. Within 30 minutes, reply:
+   ```
+   teach: Yes, the school has a boys and girls football team.
+   ```
+3. The bot replies *"Thanks! I've sent your answer to the school for approval."*
+
+If a tester gets a normal answer instead of "Thanks", the bot didn't recognise their number:
+check it in `TESTER_NUMBERS`. (Some WhatsApp accounts hide their number from linked devices; if
+the number is right and it still doesn't work, that's why.)
+
+## Approve or reject (you, on the PC)
+
+In a **second** PowerShell window in the EDUBOT folder (the bot can keep running):
+
+```powershell
+npm run suggestions
+```
+
+For each suggestion you see the question, the answer and the tester's name, then choose:
+
+- **a** approve: pick the topic it belongs to, and press Enter to keep the suggested title,
+  question, answer and keywords (or type a better one). It's checked like any other content,
+  saved into `data/content/school-content.json`, and the bot uses it **straight away**.
+- **r** reject: it's deleted.
+- **s** skip: decide later. **q** quit.
+
+To only look at the list: `npm run suggestions -- list`.
+
+Only approve what the school has confirmed. You can fix wording while approving: you're
+publishing it in the school's name. Undecided suggestions are deleted after 60 days.
+
+Tip: also run `npm run unanswered` to see what parents asked that nobody has taught yet.
+
+**Render:** approved answers are in the content file, so they reach the Render bot the next time
+the code is pushed to GitHub.

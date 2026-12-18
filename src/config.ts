@@ -37,6 +37,33 @@ export const configSchema = z
       .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
       .transform((v) => v === 'true'),
     CONTENT_FILE: z.string().min(1).default('data/content/school-content.json'),
+
+    /** Tester teaching: listed testers can suggest answers with "teach: ...". On until switched off. */
+    TEACHING_ENABLED: z
+      .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
+      .transform((v) => v === 'true'),
+    /**
+     * Tester numbers, comma-separated, international format, each with an optional name:
+     * "+263771234567=Tendai, +263772345678". Only the NAME is saved with a suggestion.
+     */
+    TESTER_NUMBERS: z
+      .preprocess(emptyToUndefined, z.string().optional())
+      .transform((v, ctx) => {
+        const testers = new Map<string, string>();
+        for (const [i, entry] of (v ?? '').split(',').map((e) => e.trim()).filter(Boolean).entries()) {
+          const [rawNumber = '', rawName = ''] = entry.split('=').map((x) => x.trim());
+          const digits = rawNumber.replace(/[\s()-]/g, '').replace(/^\+/, '');
+          const number = `+${digits}`;
+          if (!/^\+[1-9]\d{7,14}$/.test(number)) {
+            // Says WHICH entry is wrong, never echoes the number itself.
+            ctx.addIssue({ code: 'custom', message: `entry ${i + 1} is not a phone number in international format (e.g. +263771234567)` });
+            continue;
+          }
+          const name = rawName.replace(/[^\p{L}\p{N} ._-]/gu, '').slice(0, 30) || `Tester ${i + 1}`;
+          testers.set(number, name);
+        }
+        return testers;
+      }),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.NODE_ENV === 'production' && cfg.PHONE_HASH_SECRET === 'dev-only-change-me-please') {

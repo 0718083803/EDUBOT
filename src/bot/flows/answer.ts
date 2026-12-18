@@ -1,5 +1,24 @@
+import type { Faq } from '../content.js';
 import { text } from '../messages.js';
+import { contactPhrase } from './fallback.js';
 import { nextState, type FlowInput, type FlowOutput } from './types.js';
+
+/**
+ * Answers the questions of a multi-question message in one reply, in the order asked. When part
+ * of the message had no confirmed answer, says so honestly at the end (never guesses).
+ */
+export function severalAnswersFlow(input: FlowInput, faqs: Faq[], leftOver = 0): FlowOutput {
+  let body = faqs.map((f) => `*${f.question}*\n\n${f.answer}`).join('\n\n— — —\n\n');
+  if (leftOver > 0) {
+    body += `\n\n— — —\n\nI don't have confirmed information about the rest of your message. ${contactPhrase(input.content)}`;
+  }
+  const last = faqs[faqs.length - 1]!;
+  return {
+    replies: [text(input.msg, body)],
+    state: nextState(input.state, { screen: 'faq', faqId: last.id, categoryId: last.categoryId }),
+    outcome: 'search:several',
+  };
+}
 
 /**
  * Shows one FAQ answer as an ordinary text message (no buttons: the parent can simply ask the

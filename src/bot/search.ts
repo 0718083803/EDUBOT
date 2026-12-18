@@ -82,6 +82,9 @@ export const ALIASES: Readonly<Record<string, string>> = {
   feez: 'fees', fess: 'fees', fes: 'fees', fies: 'fees', fee: 'fees',
   unifrom: 'uniform', uniforn: 'uniform', unifom: 'uniform',
   adress: 'address', addres: 'address', trasport: 'transport', tranport: 'transport',
+  // campus: common misspellings and other words for it (no FAQ is about geometry compasses)
+  compass: 'campus', compasses: 'campuses', campas: 'campuses', campass: 'campuses', campuss: 'campuses',
+  campusses: 'campuses', campuces: 'campuses', branch: 'campus', branches: 'campuses',
   // spelling variants
   enroll: 'enrol', enrollment: 'enrolment', enrolments: 'enrolment',
 };
@@ -118,7 +121,8 @@ export function searchText(text: string): string {
 export function stem(word: string): string {
   if (word.length > 5 && word.endsWith('ing')) return word.slice(0, -3);
   if (word.length > 4 && /(ses|xes|ches|shes)$/.test(word)) return word.slice(0, -2);
-  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  // Not after -ss, -us or -is: "campus", "status", "basis" are singular ("campuses" → "campus").
+  if (word.length > 3 && word.endsWith('s') && !/(ss|us|is)$/.test(word)) return word.slice(0, -1);
   return word;
 }
 
@@ -294,6 +298,53 @@ export function searchFaqs(query: string, ctx: BotContext, opts: SearchOptions =
   const withContext = decide(scoreAll(query, ctx, opts.topicId), ctx);
   const allowed = withContext.outcome === 'answer' && alone.faqs.some((f) => f.id === withContext.faq.id);
   return allowed ? withContext : alone;
+}
+
+/** A message is treated as several questions only up to this many parts. */
+export const MAX_QUESTIONS_PER_MESSAGE = 3;
+
+/**
+ * Splits a message into its separate questions: at "?", "!", ";", new lines, sentence ends and
+ * joining words ("and", "also", "plus"). Fragments of one word that is only filler are dropped.
+ */
+export function splitQuestions(raw: string): string[] {
+  return raw
+    .split(/[?!;\n]+|\.\s+|\s+(?:and also|and|also|plus|&)\s+/i)
+    .map((p) => p.trim())
+    .filter((p) => contentWords(p).length > 0 || normalizeText(p).split(' ').filter(Boolean).length >= 2);
+}
+
+export interface SeveralQuestions {
+  /** Confident answers, in the order asked (at most MAX_QUESTIONS_PER_MESSAGE). */
+  answered: Faq[];
+  /** Parts left without an answer: no match, or beyond the maximum. */
+  leftOver: number;
+  /** The text of the parts that had no match at all (for the unanswered-questions record). */
+  unanswered: string[];
+}
+
+/**
+ * "How much is Form 1? And where is the school?" → each part is searched ON ITS OWN. Returns the
+ * confident answers in the order asked, and how many parts got none. Null for a single question.
+ */
+export function answerSeveral(raw: string, ctx: BotContext): SeveralQuestions | null {
+  const parts = splitQuestions(raw);
+  if (parts.length < 2 || parts.length > 2 * MAX_QUESTIONS_PER_MESSAGE) return null;
+  const answered: Faq[] = [];
+  const unanswered: string[] = [];
+  let leftOver = 0;
+  for (const part of parts) {
+    const result = decide(scoreAll(part, ctx), ctx);
+    if (result.outcome === 'none') {
+      leftOver++;
+      unanswered.push(part);
+    }
+    else if (result.outcome === 'answer' && !answered.some((f) => f.id === result.faq.id)) {
+      if (answered.length < MAX_QUESTIONS_PER_MESSAGE) answered.push(result.faq);
+      else leftOver++;
+    }
+  }
+  return { answered, leftOver, unanswered };
 }
 
 /**

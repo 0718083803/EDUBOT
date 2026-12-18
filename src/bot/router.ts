@@ -1,6 +1,6 @@
 import type { IncomingMessage, OutgoingMessage } from '../whatsapp/types.js';
 import type { BotContext } from './content.js';
-import { answerFlow } from './flows/answer.js';
+import { answerFlow, severalAnswersFlow } from './flows/answer.js';
 import { categoryFlow } from './flows/category.js';
 import { contactFlow } from './flows/contact.js';
 import { clarifyFlow } from './flows/clarify.js';
@@ -12,7 +12,7 @@ import type { FlowInput, FlowOutput } from './flows/types.js';
 import { parseReplyId, type ReplyAction } from './ids.js';
 import { welcomeFlow, welcomeLine } from './flows/welcome.js';
 import { optionsOf, text } from './messages.js';
-import { contentWords, looksLikeQuestion, normalizeText, pickFromOptions, searchFaqs } from './search.js';
+import { answerSeveral, contentWords, looksLikeQuestion, normalizeText, pickFromOptions, searchFaqs } from './search.js';
 import type { LoadedSession, SessionState } from './session.js';
 
 /**
@@ -34,6 +34,8 @@ export interface RouteOutput {
   state: SessionState;
   /** Non-sensitive labels for logging. */
   trace: { screen: SessionState['screen']; outcome: string };
+  /** Question text that got no answer (unanswered-questions record). NEVER logged. */
+  unanswered?: string[];
 }
 
 export type Router = (input: RouteInput) => RouteOutput;
@@ -117,6 +119,16 @@ function dispatch(input: FlowInput, message: IncomingMessage): FlowOutput {
   }
   if (/^[1-9]$/.test(typed)) return typeQuestionFlow(input);
 
+  // Several questions in one message ("Fees for Form 1? Where is the school?"): answer each one.
+  // When only one part has an answer, use it only if the message as a whole had none.
+  const several = answerSeveral(raw, input.content);
+  if (several && several.answered.length >= 2) {
+    return withUnanswered(severalAnswersFlow(input, several.answered, several.leftOver), several.unanswered);
+  }
+  if (several && several.answered.length === 1 && several.leftOver > 0 && result.outcome === 'none') {
+    return withUnanswered(severalAnswersFlow(input, several.answered, several.leftOver), several.unanswered);
+  }
+
   if (result.outcome === 'answer') return answerFlow(input, result.faq.id, 'search:answer') ?? fallbackFlow(input);
   if (result.outcome === 'clarify') return { ...clarifyFlow(input, result.faqs), outcome: 'search:clarify' };
   if (contentWords(raw).some((w) => STUDENT_RECORD_WORDS.has(w) && w !== 'grade')) {
@@ -125,7 +137,12 @@ function dispatch(input: FlowInput, message: IncomingMessage): FlowOutput {
   if (contentWords(raw).some((w) => CONTACT_WORDS.has(w))) {
     return { ...contactFlow(input), outcome: 'search:contact' };
   }
-  return fallbackFlow(input);
+  return withUnanswered(fallbackFlow(input), [raw]);
+}
+
+/** Marks question text the bot could not answer, so the pipeline can record it. */
+function withUnanswered(out: FlowOutput, questions: string[]): FlowOutput {
+  return questions.length ? { ...out, unanswered: questions } : out;
 }
 
 /**
@@ -184,5 +201,10 @@ function backFlow(input: FlowInput): FlowOutput {
 function finish(out: FlowOutput): RouteOutput {
   const options = out.replies.flatMap(optionsOf);
   const state: SessionState = { ...out.state, options };
-  return { replies: out.replies, state, trace: { screen: state.screen, outcome: out.outcome } };
+  return {
+    replies: out.replies,
+    state,
+    trace: { screen: state.screen, outcome: out.outcome },
+    ...(out.unanswered?.length ? { unanswered: out.unanswered } : {}),
+  };
 }

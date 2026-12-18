@@ -17,14 +17,20 @@
           "slug": "about-school",
           "title": "About the school",
           "question": "What is EduVest Learning Institution?",
-          "answer": "EduVest Learning Institution (Eduvest Group of Schools) is a primary and secondary school group in Glen Norah and Glen View, Harare. We offer classes from Nursery / ECD A up to A Level.\n\nOur motto: \"In Education We Invest & In God We Trust\".",
+          "answer": "EduVest Learning Institution (Eduvest Group of Schools) is a primary and secondary school group in Glen Norah and Glen View, Harare. We offer classes from Nursery / ECD A up to A Level.\n\nOur motto: \"In Education We Invest & In God We Trust\".\n\nIn 2026 we had 792 learners and 31 teaching staff.",
           "keywords": [
             "about",
             "about the school",
             "who are you",
             "what is eduvest",
             "eduvest group",
-            "history"
+            "history",
+            "how many learners",
+            "how many students",
+            "how many teachers",
+            "number of students",
+            "staff",
+            "size"
           ]
         },
         {
@@ -74,6 +80,29 @@
             "mission",
             "what do you stand for"
           ]
+        },
+        {
+          "slug": "about-results",
+          "title": "Pass rates",
+          "question": "What are the school's pass rates?",
+          "answer": "Our most recent published ZIMSEC pass rates are 62% at O Level and 100% at A Level.\n\nIn 2026 the school ran the June and November ZIMSEC exams, including its first A Level Pure Sciences practical exams (Biology, Chemistry and Physics). (Source: end-of-year 2026 newsletter.)",
+          "keywords": [
+            "pass rate",
+            "pass rates",
+            "o level pass rate",
+            "a level pass rate",
+            "zimsec",
+            "zimsec results",
+            "school results",
+            "performance",
+            "how do learners perform",
+            "percentage",
+            "o level results",
+            "a level results",
+            "how did students do",
+            "how did learners do",
+            "how did o level students do"
+          ]
         }
       ]
     },
@@ -86,7 +115,7 @@
           "slug": "campus-all",
           "title": "Where we are",
           "question": "Where is the school?",
-          "answer": "Form 3 to Form 6: Senior Campus, 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus, 8619 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (ECD A to Grade 6): Stand No. 14071 Glen View 7.\n\nAll campuses are in Harare.",
+          "answer": "We have 3 campuses, all in Harare:\n\nForm 3 to Form 6: Senior Campus, 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus, 8619 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (ECD A to Grade 6): Stand No. 14071 Glen View 7.",
           "keywords": [
             "where is the school",
             "where are you",
@@ -95,7 +124,11 @@
             "directions",
             "campuses",
             "find the school",
-            "located"
+            "located",
+            "how many campuses",
+            "number of campuses",
+            "branches",
+            "how many campus"
           ]
         },
         {
@@ -171,7 +204,7 @@
           "slug": "fees-form1",
           "title": "Form 1 fees (2027)",
           "question": "How much is Form 1 for 2027?",
-          "answer": "Form 1 (2027 intake):\n• Registration fee: $50\n• Uniform set: $208\n• Tuition: $360 per term\n\nTuition is payable starting next year in 3 equal instalments of $120 per month.",
+          "answer": "Form 1 (2027 intake):\n• Registration fee: $50\n• Uniform set: $208\n• Tuition: $360 per term\n\nTuition can be paid in 3 equal instalments of $120, by 12 January, 3 February and 3 March 2027.",
           "keywords": [
             "form 1 fees",
             "form one fees",
@@ -201,7 +234,7 @@
           "slug": "fees-other-forms",
           "title": "Fees for Forms 2 to 6",
           "question": "How much are the fees for Forms 2 to 6?",
-          "answer": "Fees for Forms 2 to 6 (including A Level) are not yet available on WhatsApp. Please call or WhatsApp 0773 862 048 for the current fees.",
+          "answer": "Secondary tuition for 2027 is $360 per term (Form 1 to Form 6).\n\nIt can be paid in 3 equal instalments of $120:\n• by 12 January 2027\n• by 3 February 2027\n• by 3 March 2027\n\nForm 3 to Form 6 learners taking Physics, Chemistry or Biology also pay a $30 Science levy per term ($390 in total, or 3 instalments of $130 by the same dates).\n\nExam (ZIMSEC) fees are not listed on WhatsApp. Please call or WhatsApp 0773 862 048. (Source: end-of-year 2026 newsletter.)",
           "keywords": [
             "form 2 fees",
             "form 3 fees",
@@ -215,14 +248,15 @@
             "forms 2 to 6",
             "fee",
             "fees",
-            "level fees"
+            "level fees",
+            "secondary fees"
           ]
         },
         {
           "slug": "fees-discount",
           "title": "Sibling discount",
           "question": "Is there a discount for siblings?",
-          "answer": "Yes. If you enrol more than one child at the primary and/or secondary school, you get 20% off the tuition fees of the second child and every child after that. This includes twins.",
+          "answer": "Yes, on tuition fees:\n\n• One child at Eduvest Secondary and another at Eduvest Primary: you pay 80% of the tuition for both (20% off each child).\n• Two or more children at the same school (secondary or primary): you pay full tuition for one child and 80% for each of the others (20% off each next child).\n\nThe discount applies to tuition fees only. It does not apply to uniforms, groceries, transport, stationery or examination fees. (Source: end-of-year 2026 newsletter.)",
           "keywords": [
             "discount",
             "sibling",
@@ -232,14 +266,19 @@
             "brother",
             "sister",
             "more than one child",
-            "family discount"
+            "family discount",
+            "inter sibling",
+            "intra sibling",
+            "sibling benefit",
+            "does the discount apply",
+            "discount on uniforms"
           ]
         },
         {
           "slug": "fees-how-to-pay",
           "title": "How to pay fees",
           "question": "How do I pay fees, and is there a payment plan?",
-          "answer": "Form 1 tuition can be paid in 3 instalments of $120 per month, and primary tuition works out at $90 per month.\n\nPayment methods (cash, EcoCash, bank) are not yet listed on WhatsApp. Please call or WhatsApp 0773 862 048 to confirm how to pay.",
+          "answer": "Secondary tuition ($360 per term) can be paid in 3 equal instalments of $120: by 12 January, 3 February and 3 March 2027. Learners who also pay the Science levy pay 3 instalments of $130 by the same dates. Please keep to these dates.\n\nPrimary tuition is $270 per term ($90 per month).\n\nPayment methods (cash, EcoCash, bank) are not yet listed on WhatsApp. Please call or WhatsApp 0773 862 048 to confirm how to pay.",
           "keywords": [
             "how do i pay",
             "how to pay",
@@ -253,7 +292,32 @@
             "cash",
             "pay monthly",
             "zig",
-            "usd"
+            "usd",
+            "instalment dates",
+            "due date",
+            "when do i pay",
+            "payment dates",
+            "deadline",
+            "due",
+            "instalments due",
+            "when are instalments due"
+          ]
+        },
+        {
+          "slug": "fees-science-levy",
+          "title": "Science levy",
+          "question": "What is the Science levy?",
+          "answer": "From 2027 there is a Science levy of $30 per term for Form 3 to Form 6 learners taking one or more Pure Science subjects (Physics, Chemistry, Biology).\n\nThose learners pay $390 per term (tuition + Science levy), in 3 equal instalments of $130 by 12 January, 3 February and 3 March 2027. (Source: end-of-year 2026 newsletter.)",
+          "keywords": [
+            "science levy",
+            "science fee",
+            "levy",
+            "levies",
+            "physics",
+            "chemistry",
+            "biology",
+            "pure sciences",
+            "science subjects"
           ]
         }
       ]
@@ -394,7 +458,7 @@
           "slug": "life-term-dates",
           "title": "Term dates & hours",
           "question": "When does school open, and what are the school hours?",
-          "answer": "Eduvest Primary School opens in January 2027. The 2027 term dates, opening day and daily school hours are not yet available on WhatsApp. Please call or WhatsApp 0773 862 048.",
+          "answer": "School opens on 12 January 2027. Eduvest Primary School also opens its doors in January 2027.\n\nThe rest of the 2027 term dates and the daily school hours are not yet available on WhatsApp. Please call or WhatsApp 0773 862 048. (Source: end-of-year 2026 newsletter.)",
           "keywords": [
             "term dates",
             "when does school open",
@@ -406,7 +470,11 @@
             "closing day",
             "calendar",
             "term",
-            "holidays"
+            "holidays",
+            "opening date 2027",
+            "when does school open in 2027",
+            "january 2027",
+            "first day"
           ]
         },
         {
@@ -427,7 +495,7 @@
           "slug": "life-sport",
           "title": "Sport & achievements",
           "question": "Do you offer sport, and how do learners do?",
-          "answer": "We aim to produce both academic and sporting champions. Learners play on our outdoor basketball court. Our December 2026 closing ceremony included prize-giving for top learners.",
+          "answer": "We aim to produce both academic and sporting champions. Learners play on our outdoor basketball court. Our December 2026 closing ceremony included prize-giving for top learners.\n\nIn 2026 our athletes won awards, especially in athletics at Cluster and District level, and took part in various tournaments.",
           "keywords": [
             "sport",
             "sports",
@@ -435,7 +503,10 @@
             "clubs",
             "prize giving",
             "achievements",
-            "champions"
+            "champions",
+            "athletics",
+            "tournaments",
+            "awards"
           ]
         },
         {
@@ -464,6 +535,56 @@
             "stay at school",
             "accommodation",
             "day school"
+          ]
+        },
+        {
+          "slug": "life-extra-lessons",
+          "title": "Extra lessons",
+          "question": "Do you offer extra lessons?",
+          "answer": "Yes. To improve learner performance, the school gives learners more contact time with teachers, including extra classes and weekend classes. (Source: end-of-year 2026 newsletter.) Please call or WhatsApp 0773 862 048 for the current schedule.",
+          "keywords": [
+            "extra lessons",
+            "extra classes",
+            "weekend classes",
+            "weekend lessons",
+            "saturday classes",
+            "holiday lessons",
+            "free school",
+            "tuition classes",
+            "weekend",
+            "extra"
+          ]
+        },
+        {
+          "slug": "life-trips",
+          "title": "Educational trips",
+          "question": "Does the school go on trips?",
+          "answer": "Yes. In 2026 the school went on an educational trip to Nyanga (13 to 16 August). A trip to Victoria Falls by air is planned for 2027. Dates and costs are not yet on WhatsApp. Please call or WhatsApp 0773 862 048. (Source: end-of-year 2026 newsletter.)",
+          "keywords": [
+            "trip",
+            "trips",
+            "tour",
+            "tours",
+            "excursion",
+            "educational trip",
+            "nyanga",
+            "victoria falls"
+          ]
+        },
+        {
+          "slug": "life-consultation",
+          "title": "Consultation days",
+          "question": "Can parents meet teachers about their child's progress?",
+          "answer": "Yes. The school holds Consultation Days where parents meet teachers to review their child's progress. In 2026 they were on 16 and 17 July. Please call or WhatsApp 0773 862 048 for the next dates. (Source: end-of-year 2026 newsletter.)",
+          "keywords": [
+            "consultation",
+            "consultation day",
+            "consultation days",
+            "meet teachers",
+            "parents meeting",
+            "meet the teacher",
+            "progress meeting",
+            "academic day"
           ]
         }
       ]

@@ -274,7 +274,8 @@ describe('end to end: signed Meta webhook → real bot → fake Graph API', () =
   it('serves the public privacy page built from real settings', async () => {
     const t = makeTestContext({ MESSAGE_LOG_RETENTION_DAYS: '60' });
     const res = await request(t.app).get('/privacy').expect(200);
-    expect(res.text).toContain('We do not store the text of your messages');
+    expect(res.text).toContain('We do not store the text of messages the assistant answers');
+    expect(res.text).toContain("the tester's name (not their number)");
     expect(res.text).toContain('<strong>60 days</strong>');
     expect(res.text).toContain('<strong>30 minutes</strong>');
   });

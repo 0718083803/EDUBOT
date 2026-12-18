@@ -95,7 +95,7 @@ describe('other common parent questions', () => {
   });
 
   it('gaps in the knowledge base are answered honestly with the school number', () => {
-    for (const slug of ['fees-other-forms', 'life-term-dates', 'fees-how-to-pay', 'life-boarding']) {
+    for (const slug of ['life-term-dates', 'fees-how-to-pay', 'life-boarding']) {
       const faq = ctx.faqs.find((f) => f.slug === slug)!;
       expect(faq.answer).toMatch(/not (yet )?available on WhatsApp|not yet listed/);
       expect(faq.answer).toContain('0773 862 048');
@@ -104,6 +104,17 @@ describe('other common parent questions', () => {
 });
 
 describe('content preview (npm run content:check)', () => {
+  it('newsletter facts are stated exactly as printed', () => {
+    const answer = (slug: string) => ctx.faqs.find((f) => f.slug === slug)!.answer;
+    expect(answer('fees-other-forms')).toContain('$360 per term');
+    expect(answer('fees-other-forms')).toMatch(/12 January 2027[\s\S]*3 February 2027[\s\S]*3 March 2027/);
+    expect(answer('fees-other-forms')).toContain('Exam (ZIMSEC) fees are not listed on WhatsApp');
+    expect(answer('fees-science-levy')).toContain('$30 per term');
+    expect(answer('fees-discount')).toContain('tuition fees only');
+    expect(answer('life-term-dates')).toContain('School opens on 12 January 2027');
+    expect(answer('about-results')).toContain('62% at O Level and 100% at A Level');
+  });
+
   it('reports exactly what would change, and changes nothing', () => {
     const db = openDatabase(':memory:');
     runMigrations(db);
@@ -115,7 +126,11 @@ describe('content preview (npm run content:check)', () => {
 
     const preview = previewContent(db, edited);
     expect(preview.changes).toEqual(
-      expect.arrayContaining(['~ FAQ fees-form1 (Form 1 fees (2027))', '+ FAQ about-new (New info)', '- FAQ life-boarding (hidden)']),
+      expect.arrayContaining([
+        '~ FAQ fees-form1 (Form 1 fees (2027))',
+        '+ FAQ about-new (New info)',
+        `- FAQ ${content.categories[5]!.faqs.at(-1)!.slug} (hidden)`,
+      ]),
     );
     // Nothing was actually changed.
     expect(db.prepare("SELECT answer FROM faqs WHERE slug = 'fees-form1'").get()).toEqual({ answer: content.categories[2]!.faqs[0]!.answer });
@@ -126,6 +141,6 @@ describe('content preview (npm run content:check)', () => {
     const applied = applyContent(db, edited);
     expect(applied.changes).toEqual(preview.changes);
     const restored = applyContent(db, content);
-    expect(restored.changes).toEqual(expect.arrayContaining(['↺ FAQ life-boarding (Boarding) restored']));
+    expect(restored.changes).toEqual(expect.arrayContaining([`↺ FAQ ${content.categories[5]!.faqs.at(-1)!.slug} (${content.categories[5]!.faqs.at(-1)!.title}) restored`]));
   });
 });

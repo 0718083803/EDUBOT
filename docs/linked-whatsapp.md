@@ -83,6 +83,17 @@ Edit `data/content/school-content.json` as usual ([managing-content.md](managing
 check it with `npm run content:check`, then stop EDUBOT (Ctrl+C) and run `npm run whatsapp`
 again. The new content is loaded at start-up.
 
+## Questions EDUBOT couldn't answer
+
+Run `npm run unanswered` in a second PowerShell window (EDUBOT can keep running) to see what
+parents asked that the bot couldn't answer, most asked first. Details:
+[managing-content.md](managing-content.md#finding-out-what-to-add-questions-edubot-couldnt-answer).
+
+## Testers teaching the bot
+
+Trusted testers can suggest answers with `teach: ...`; you approve them with
+`npm run suggestions`. See [tester-teaching.md](tester-teaching.md).
+
 ## Problems
 
 | What you see | Do |

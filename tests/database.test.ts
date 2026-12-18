@@ -10,7 +10,7 @@ const EXPECTED_TABLES = [
   'admin_roles', 'admin_users', 'attendance', 'audit_log', 'broadcast_recipients', 'broadcasts',
   'consent_records', 'faq_categories', 'faqs', 'fees', 'guardian_permissions', 'guardian_verifications', 'guardians',
   'message_log', 'message_templates', 'results', 'schema_migrations', 'sessions', 'students',
-  'system_settings', 'webhook_events',
+  'system_settings', 'teaching_suggestions', 'unanswered_questions', 'webhook_events',
 ];
 
 function columns(db: DB, table: string): string[] {
@@ -43,7 +43,7 @@ describe('migrations', () => {
 
   it('applies all migrations on a fresh database and creates every table', () => {
     const result = runMigrations(db);
-    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql']);
+    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql']);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
       .map((t) => t.name);
     expect(tables).toEqual(EXPECTED_TABLES);
@@ -53,8 +53,8 @@ describe('migrations', () => {
     runMigrations(db);
     const second = runMigrations(db);
     expect(second.applied).toEqual([]);
-    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 3 });
+    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 5 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM admin_roles').get()).toEqual({ n: 3 });
   });
 
@@ -157,7 +157,7 @@ describe('retention purge', () => {
     insertSession.run('+263770000002', '2026-12-17T13:00:00.000Z'); // active
 
     const result = purgeExpiredData(db, 90, now);
-    expect(result).toEqual({ messageLog: 1, sessions: 1, webhookEvents: 0 });
+    expect(result).toEqual({ messageLog: 1, sessions: 1, webhookEvents: 0, unanswered: 0, suggestions: 0 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM message_log').get()).toEqual({ n: 1 });
     expect(db.prepare('SELECT phone FROM sessions').all()).toEqual([{ phone: '+263770000002' }]);
     db.close();

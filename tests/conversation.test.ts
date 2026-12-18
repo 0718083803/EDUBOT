@@ -160,6 +160,8 @@ describe('10. unavailable information is answered honestly', () => {
 
   it('one matching keyword cannot answer a different question', () => {
     c.ask('What is the pass rate for O level?');
+    expect(c.faqSlug).toBe('about-results'); // the newsletter's pass rates, not "Classes we offer"
+    c.ask('Which O level subjects have the best marks?');
     expect(c.outcome).not.toBe('search:answer');
   });
 
@@ -331,7 +333,7 @@ describe('quality review: search accuracy on the real knowledge base', () => {
   it.each([
     // [question, expected behaviour] — "none" = honest "no confirmed information" + school number
     ['How much are school fees?', 'clarify:fees-form1,fees-primary,fees-other-forms,fees-how-to-pay'],
-    ['What is the O Level pass rate?', 'none'], // pass rates are a listed gap (section 9)
+    ['What is the O Level pass rate?', 'answer:about-results'], // from the end-of-2026 newsletter
     ['Which O Level classes do you offer?', 'answer:about-levels'],
     ['How much does Form 1 cost?', 'answer:fees-form1'],
     ['Where is the Form 1 campus?', 'clarify:campus-senior,campus-zjc'], // Senior Campus is "Campus 1"
@@ -363,7 +365,7 @@ describe('quality review: keyword overlap never produces a confident wrong answe
     'Is the primary school hiring teachers?',
     'uniform for teachers',
     'Form 7',
-    'What is the A Level pass rate?',
+    'Is there a school nurse?',
     'How much is a bus ticket to Bulawayo?',
     'Can I pay with bitcoin?',
     'Can my child play football?',
@@ -379,8 +381,81 @@ describe('quality review: keyword overlap never produces a confident wrong answe
     expect(c.outcome).not.toBe('search:answer');
   });
 
-  it.each(['What are the ZIMSEC results?', "my child's fees balance"])('"%s" → student records notice', (q) => {
+  it.each(["my child's fees balance", "my son's ZIMSEC results"])('"%s" → student records notice', (q) => {
     c.ask(q);
     expect(c.last.trace.screen).toBe('students');
+  });
+
+  it('the school\'s general ZIMSEC results are school information, not a child\'s record', () => {
+    c.ask('What are the ZIMSEC results?');
+    expect(c.faqSlug).toBe('about-results');
+  });
+});
+
+describe('16. campuses: how many, and other spellings', () => {
+  it.each(['How many campuses do you have?', 'how many compasses do you have', 'How many branches do you have?', 'how many campas'])(
+    '"%s" → the 3-campus answer',
+    (q) => {
+      const reply = c.ask(q);
+      expect(c.faqSlug).toBe('campus-all');
+      expect(reply).toContain('We have 3 campuses');
+      for (const campus of ['Senior Campus', 'ZJC Campus', 'Glen View']) expect(reply).toContain(campus);
+    },
+  );
+});
+
+describe('17. several questions in one message', () => {
+  it('answers each question, in the order asked', () => {
+    const reply = c.ask('How much are form 1 fees and where is the school?');
+    expect(c.outcome).toBe('search:several');
+    expect(reply.indexOf('How much is Form 1 for 2027?')).toBeGreaterThanOrEqual(0);
+    expect(reply.indexOf('Where is the school?')).toBeGreaterThan(reply.indexOf('How much is Form 1 for 2027?'));
+    expect(reply).not.toContain("don't currently have");
+  });
+
+  it.each([
+    ['where is the school and do you offer transport', ['campus-all', 'life-transport']],
+    ['How much is the uniform? When does school open?', ['uniform-price', 'life-term-dates']],
+    ['Do you offer transport and boarding?', ['life-transport', 'life-boarding']],
+    ['form 1 fees. how do i pay', ['fees-form1', 'fees-how-to-pay']],
+  ])('"%s" → both answers', (q, slugs) => {
+    const reply = c.ask(q);
+    expect(c.outcome).toBe('search:several');
+    for (const slug of slugs) expect(reply).toContain(ctx.faqs.find((f) => f.slug === slug)!.question);
+  });
+
+  it('answers at most three and says honestly that the rest was not answered', () => {
+    const reply = c.ask('where is the school? also how do i enrol? and is there a sibling discount? and boarding?');
+    expect(reply.match(/— — —/g)?.length).toBe(3); // 3 answers + the closing note
+    expect(reply).toContain("I don't have confirmed information about the rest of your message");
+    expect(reply).toContain(PHONE);
+  });
+
+  it('one answerable part + one unknown: answers what it can and says what it cannot', () => {
+    const reply = c.ask('do you have a swimming pool and where is the school');
+    expect(reply).toContain('We have 3 campuses');
+    expect(reply).toContain("I don't have confirmed information about the rest of your message");
+  });
+
+  it.each([
+    ['Bindura road and chirundu', 'campus-zjc'],
+    ['what are your school hours and term dates', 'life-term-dates'],
+    ['hi and how much is form 1', 'fees-form1'],
+  ])('one question that contains "and" stays one answer: "%s"', (q, slug) => {
+    c.ask(q);
+    expect(c.outcome).not.toBe('search:several');
+    expect(c.faqSlug).toBe(slug);
+  });
+
+  it('a follow-up after several answers uses the LAST topic answered', () => {
+    c.ask('Where is the school and how much are form 1 fees?');
+    c.ask('and for primary?');
+    expect(c.faqSlug).toBe('fees-primary');
+  });
+
+  it('unrelated multi-part messages still fall back honestly', () => {
+    const reply = c.ask('what is the weather and who won the football');
+    expect(c.outcome).toBe('none');
+    expect(reply).toContain("don't currently have confirmed information");
   });
 });

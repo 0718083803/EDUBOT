@@ -18,7 +18,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "whatsapp": "npm run build && node --env-file=.env.whatsapp dist/server.js"
+    "whatsapp": "npm run build && node --env-file=.env.whatsapp dist/server.js",
+    "unanswered": "npm run build && node --env-file=.env.whatsapp dist/db/unanswered.js",
+    "unanswered:test": "tsx src/db/unanswered.ts",
+    "suggestions": "npm run build && node --env-file=.env.whatsapp dist/content/suggestions.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.2.4",
