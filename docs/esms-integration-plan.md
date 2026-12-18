@@ -208,7 +208,7 @@ Each stage needs its own approval. Stage B is in a different project.
 
 | Stage | Where | What |
 |---|---|---|
-| **0. Integration contract** | both, documents only | Agree on: endpoint list and JSON schemas (an OpenAPI file); identifiers (ESMS ids as `external_ref`, never names); signing, timestamps, idempotency keys and secret rotation; ordering and sequence numbers; nightly full-sync format; error codes and retry rules; which ESMS events create outbox rows; size limits. **No code changes.** |
+| **0. Integration contract** (drafted: [esms-contract.md](esms-contract.md), [esms-openapi.yaml](esms-openapi.yaml)) | both, documents only | Agree on: endpoint list and JSON schemas (an OpenAPI file); identifiers (ESMS ids as `external_ref`, never names); signing, timestamps, idempotency keys and secret rotation; ordering and sequence numbers; nightly full-sync format; error codes and retry rules; which ESMS events create outbox rows; size limits. **No code changes.** |
 
 | Stage | Where | What |
 |---|---|---|

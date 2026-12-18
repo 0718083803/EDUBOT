@@ -1,0 +1,641 @@
+openapi: 3.1.0
+info:
+  title: EDUBOT ESMS integration API
+  version: 1.0.0-draft
+  summary: Outbound-only API that the EduVest School Management System (ESMS) calls on EDUBOT.
+  description: |
+    Stage 0 contract (DRAFT, awaiting approval). The prose rules in docs/esms-contract.md are part of
+    this contract: request signing (section 3), atomic batches, superseded events and retries
+    (sections 5-6), snapshots (section 7), and data that must never be sent (section 4).
+    All endpoints require the four signature headers. Only HTTP 200 means accepted.
+servers:
+  - url: https://{host}/integrations/esms/v1
+    variables:
+      host:
+        default: edubot.example
+security:
+  - esmsSignature: []
+
+paths:
+  /events:
+    post:
+      operationId: postEvents
+      summary: Apply a batch of 1-100 ESMS outbox events atomically.
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Signature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventBatch' }
+      responses:
+        '200':
+          description: Every event applied or superseded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventBatchResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /snapshots:
+    post:
+      operationId: postSnapshotPart
+      summary: One part of the nightly full list of guardian-learner links.
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Signature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SnapshotPart' }
+      responses:
+        '200':
+          description: Part stored; on the last part, the snapshot is applied.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SnapshotResult' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /guardians/{guardian_ref}/codes:
+    post:
+      operationId: issueCode
+      summary: Issue a new one-time WhatsApp code (cancels any earlier unused code). Never retried automatically.
+      parameters:
+        - name: guardian_ref
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/GuardianRef' }
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Signature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issued_by]
+              properties:
+                issued_by: { $ref: '#/components/schemas/UserRef' }
+      responses:
+        '200':
+          description: The code, shown once. Must not be stored or logged by ESMS.
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, expires_at]
+                properties:
+                  code: { type: string, pattern: '^\d{6}$' }
+                  expires_at: { $ref: '#/components/schemas/Timestamp' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /feedback:
+    get:
+      operationId: getFeedback
+      summary: Changes EDUBOT knows that ESMS must record (consent, verification, sync problems).
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Signature'
+      responses:
+        '200':
+          description: Up to 200 items after the cursor, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [items, next_cursor]
+                properties:
+                  next_cursor: { type: integer, minimum: 0 }
+                  items:
+                    type: array
+                    maxItems: 200
+                    items: { $ref: '#/components/schemas/FeedbackItem' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /status:
+    get:
+      operationId: getStatus
+      summary: Integration state, last applied sequence and server time.
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/Signature'
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, real_data_allowed, last_sequence, server_time]
+                properties:
+                  enabled: { type: boolean }
+                  real_data_allowed: { type: boolean }
+                  last_sequence: { type: integer, minimum: 0 }
+                  server_time: { $ref: '#/components/schemas/Timestamp' }
+                  last_snapshot:
+                    type: ['object', 'null']
+                    additionalProperties: false
+                    properties:
+                      id: { type: string }
+                      completed_at: { $ref: '#/components/schemas/Timestamp' }
+                      complete: { type: boolean }
+                      switched_off: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    esmsSignature:
+      type: apiKey
+      in: header
+      name: X-ESMS-Signature
+      description: 'v1=<hex HMAC-SHA256> over the string defined in docs/esms-contract.md section 3.'
+
+  parameters:
+    KeyId:
+      name: X-ESMS-Key-Id
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[a-z0-9]{1,16}$' }
+    Timestamp:
+      name: X-ESMS-Timestamp
+      in: header
+      required: true
+      description: UTC, within 300 seconds of EDUBOT's clock.
+      schema: { $ref: '#/components/schemas/Timestamp' }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,64}$' }
+    Signature:
+      name: X-ESMS-Signature
+      in: header
+      required: true
+      schema: { type: string, pattern: '^v1=[0-9a-f]{64}$' }
+
+  responses:
+    Error:
+      description: Error. Nothing was applied.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Too many requests. Retry after the given seconds.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Timestamp: { type: string, format: date-time, pattern: 'Z$' }
+    Date: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+    GuardianRef: { type: string, pattern: '^g:[1-9]\d{0,9}$' }
+    LearnerRef: { type: string, pattern: '^s:[1-9]\d{0,9}$' }
+    CampusRef: { type: string, pattern: '^c:[1-9]\d{0,9}$' }
+    TermRef: { type: string, pattern: '^t:[1-9]\d{0,9}$' }
+    PeriodRef: { type: string, pattern: '^p:[A-Za-z0-9 _-]{1,40}$' }
+    UserRef: { type: string, pattern: '^u:[1-9]\d{0,9}$' }
+    ShortText: { type: string, minLength: 1, maxLength: 40, pattern: '^[^\x00-\x1F\x7F]+$' }
+    SortKey: { type: string, pattern: '^\d{4}-[0-9A-Za-z]{1,10}$' }
+    Minor: { type: integer, minimum: -100000000, maximum: 100000000 }
+
+    Permissions:
+      type: object
+      additionalProperties: false
+      required: [results, fees, attendance]
+      description: No defaults. All three must be sent explicitly.
+      properties:
+        results: { type: boolean }
+        fees: { type: boolean }
+        attendance: { type: boolean }
+
+    Link:
+      type: object
+      additionalProperties: false
+      required: [guardian_ref, learner_ref, relationship, permissions]
+      properties:
+        guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+        learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+        relationship: { type: string, enum: [mother, father, guardian, sponsor, other] }
+        permissions: { $ref: '#/components/schemas/Permissions' }
+
+    Term:
+      type: object
+      additionalProperties: false
+      required: [ref, label, sort_key]
+      properties:
+        ref: { $ref: '#/components/schemas/TermRef' }
+        label: { $ref: '#/components/schemas/ShortText' }
+        sort_key: { $ref: '#/components/schemas/SortKey' }
+
+    Period:
+      type: object
+      additionalProperties: false
+      required: [ref, label, sort_key]
+      properties:
+        ref: { $ref: '#/components/schemas/PeriodRef' }
+        label: { $ref: '#/components/schemas/ShortText' }
+        sort_key: { $ref: '#/components/schemas/SortKey' }
+
+    EventBatch:
+      type: object
+      additionalProperties: false
+      required: [batch_id, events]
+      properties:
+        batch_id: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/Event' }
+
+    Event:
+      oneOf:
+        - $ref: '#/components/schemas/GuardianUpsert'
+        - $ref: '#/components/schemas/GuardianRemove'
+        - $ref: '#/components/schemas/LearnerUpsert'
+        - $ref: '#/components/schemas/LearnerRemove'
+        - $ref: '#/components/schemas/LinkUpsert'
+        - $ref: '#/components/schemas/LinkRemove'
+        - $ref: '#/components/schemas/ResultsRelease'
+        - $ref: '#/components/schemas/ResultsWithdraw'
+        - $ref: '#/components/schemas/FeesSummary'
+        - $ref: '#/components/schemas/FeesWithdraw'
+        - $ref: '#/components/schemas/AttendanceDay'
+        - $ref: '#/components/schemas/AttendanceWithdraw'
+      discriminator:
+        propertyName: type
+        mapping:
+          guardian.upsert: '#/components/schemas/GuardianUpsert'
+          guardian.remove: '#/components/schemas/GuardianRemove'
+          learner.upsert: '#/components/schemas/LearnerUpsert'
+          learner.remove: '#/components/schemas/LearnerRemove'
+          link.upsert: '#/components/schemas/LinkUpsert'
+          link.remove: '#/components/schemas/LinkRemove'
+          results.release: '#/components/schemas/ResultsRelease'
+          results.withdraw: '#/components/schemas/ResultsWithdraw'
+          fees.summary: '#/components/schemas/FeesSummary'
+          fees.withdraw: '#/components/schemas/FeesWithdraw'
+          attendance.day: '#/components/schemas/AttendanceDay'
+          attendance.withdraw: '#/components/schemas/AttendanceWithdraw'
+
+    EventBase:
+      type: object
+      required: [sequence, type, occurred_at, data]
+      properties:
+        sequence: { type: integer, minimum: 1 }
+        type: { type: string }
+        occurred_at: { $ref: '#/components/schemas/Timestamp' }
+
+    GuardianUpsert:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: guardian.upsert }
+            data:
+              type: object
+              additionalProperties: false
+              required: [guardian_ref, phone_e164, status, contact_consent, is_demo]
+              properties:
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+                phone_e164: { type: string, pattern: '^\+[1-9]\d{7,14}$' }
+                status: { type: string, enum: [active, suspended, revoked] }
+                is_demo: { type: boolean }
+                contact_consent:
+                  type: object
+                  additionalProperties: false
+                  required: [status]
+                  properties:
+                    status: { type: string, enum: [granted, withdrawn, none] }
+                    source: { type: string, enum: [paper_form, verbal, other] }
+                    recorded_at: { $ref: '#/components/schemas/Timestamp' }
+                    recorded_by: { $ref: '#/components/schemas/UserRef' }
+
+    GuardianRemove:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: guardian.remove }
+            data:
+              type: object
+              additionalProperties: false
+              required: [guardian_ref]
+              properties:
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+
+    LearnerUpsert:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: learner.upsert }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, first_name, class_name, campus_ref, status, is_demo]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                first_name: { $ref: '#/components/schemas/ShortText' }
+                class_name: { $ref: '#/components/schemas/ShortText' }
+                campus_ref: { $ref: '#/components/schemas/CampusRef' }
+                status: { type: string, enum: [active, pending, withdrawn] }
+                is_demo: { type: boolean }
+
+    LearnerRemove:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: learner.remove }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+
+    LinkUpsert:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: link.upsert }
+            data: { $ref: '#/components/schemas/Link' }
+
+    LinkRemove:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: link.remove }
+            data:
+              type: object
+              additionalProperties: false
+              required: [guardian_ref, learner_ref]
+              properties:
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+
+    ResultsRelease:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: results.release }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, term, subjects, released_at, released_by]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                term: { $ref: '#/components/schemas/Term' }
+                released_at: { $ref: '#/components/schemas/Timestamp' }
+                released_by: { $ref: '#/components/schemas/UserRef' }
+                subjects:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [subject, percentage, grade]
+                    properties:
+                      subject: { $ref: '#/components/schemas/ShortText' }
+                      percentage: { type: number, minimum: 0, maximum: 100, multipleOf: 0.1 }
+                      grade: { type: ['string', 'null'], minLength: 1, maxLength: 4 }
+
+    ResultsWithdraw:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: results.withdraw }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, term_ref]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                term_ref: { $ref: '#/components/schemas/TermRef' }
+
+    FeesSummary:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: fees.summary }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, period, currency, billed_minor, paid_minor, balance_minor, as_of]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                period: { $ref: '#/components/schemas/Period' }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                billed_minor: { $ref: '#/components/schemas/Minor' }
+                paid_minor: { $ref: '#/components/schemas/Minor' }
+                balance_minor: { $ref: '#/components/schemas/Minor' }
+                as_of: { $ref: '#/components/schemas/Timestamp' }
+
+    FeesWithdraw:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: fees.withdraw }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, period_ref]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                period_ref: { $ref: '#/components/schemas/PeriodRef' }
+
+    AttendanceDay:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: attendance.day }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, date, status]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                date: { $ref: '#/components/schemas/Date' }
+                status: { type: string, enum: [present, absent, late, excused] }
+
+    AttendanceWithdraw:
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: attendance.withdraw }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, date]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                date: { $ref: '#/components/schemas/Date' }
+
+    EventBatchResult:
+      type: object
+      additionalProperties: false
+      required: [batch_id, applied, superseded, last_sequence]
+      properties:
+        batch_id: { type: string }
+        applied: { type: integer, minimum: 0 }
+        superseded:
+          type: array
+          description: Sequences acknowledged but not applied because a newer change was already held.
+          items: { type: integer, minimum: 1 }
+        last_sequence: { type: integer, minimum: 0 }
+
+    SnapshotPart:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, part, parts, as_of_sequence, links]
+      properties:
+        snapshot_id: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        part: { type: integer, minimum: 1 }
+        parts: { type: integer, minimum: 1, maximum: 1000 }
+        as_of_sequence: { type: integer, minimum: 0 }
+        links:
+          type: array
+          maxItems: 1000
+          items: { $ref: '#/components/schemas/Link' }
+
+    SnapshotResult:
+      type: object
+      additionalProperties: false
+      required: [snapshot_id, received_parts, complete]
+      properties:
+        snapshot_id: { type: string }
+        received_parts: { type: integer, minimum: 1 }
+        complete: { type: boolean }
+        counts:
+          type: object
+          additionalProperties: false
+          properties:
+            unchanged: { type: integer, minimum: 0 }
+            corrected: { type: integer, minimum: 0 }
+            switched_off: { type: integer, minimum: 0 }
+        unknown:
+          type: array
+          description: Links EDUBOT does not hold; ESMS re-sends their upsert events.
+          items:
+            type: object
+            additionalProperties: false
+            required: [guardian_ref, learner_ref]
+            properties:
+              guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+              learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+
+    FeedbackItem:
+      type: object
+      additionalProperties: false
+      required: [cursor, type, data]
+      properties:
+        cursor: { type: integer, minimum: 1 }
+        type: { type: string, enum: [consent.changed, guardian.verified, sync.problem] }
+        data:
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [guardian_ref, scope, status, at]
+              properties:
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+                scope: { type: string, enum: [student_services, notifications] }
+                status: { type: string, enum: [granted, withdrawn] }
+                at: { $ref: '#/components/schemas/Timestamp' }
+            - type: object
+              additionalProperties: false
+              required: [guardian_ref, at, valid_until]
+              properties:
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+                at: { $ref: '#/components/schemas/Timestamp' }
+                valid_until: { $ref: '#/components/schemas/Timestamp' }
+            - type: object
+              additionalProperties: false
+              required: [subject_ref, reason]
+              properties:
+                subject_ref: { type: string, maxLength: 80 }
+                reason: { type: string, enum: [unknown_reference, invalid_event, real_data_not_permitted] }
+
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [malformed_json, missing_header, unknown_key, stale_timestamp, bad_signature,
+                     real_data_not_permitted, https_required, not_found, idempotency_conflict,
+                     not_eligible, payload_too_large, invalid_event, unknown_reference,
+                     invalid_snapshot, rate_limited, integration_disabled]
+            message: { type: string, maxLength: 300 }
+            details:
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                additionalProperties: false
+                properties:
+                  index: { type: integer, minimum: 0 }
+                  field: { type: string, maxLength: 120 }
+                  problem: { type: string, maxLength: 120 }
