@@ -45,11 +45,13 @@ export const configSchema = z
     /**
      * Tester numbers, comma-separated, international format, each with an optional name:
      * "+263771234567=Tendai, +263772345678". Only the NAME is saved with a suggestion.
+     * "all" = everyone who messages the bot may suggest (testing period only).
      */
     TESTER_NUMBERS: z
       .preprocess(emptyToUndefined, z.string().optional())
       .transform((v, ctx) => {
         const testers = new Map<string, string>();
+        if (v?.trim().toLowerCase() === 'all') return 'all' as const;
         for (const [i, entry] of (v ?? '').split(',').map((e) => e.trim()).filter(Boolean).entries()) {
           const [rawNumber = '', rawName = ''] = entry.split('=').map((x) => x.trim());
           const digits = rawNumber.replace(/[\s()-]/g, '').replace(/^\+/, '');

@@ -22,6 +22,11 @@ sends is ever shown to anyone until you approve it.**
    optional and is what you'll see in the approval list.
 2. Restart the bot: in the EDUBOT WhatsApp window press **Ctrl+C**, then `npm run whatsapp`.
 
+**Testing period, everyone may teach:** use `TESTER_NUMBERS=all`. Anyone who messages the
+bot can then suggest answers. Suggestions are labelled like `Tester 3fa9` (a short code, the
+same for the same person; no number is stored). Still nothing is used until you approve it.
+Change it to a list of numbers, or switch teaching off, before parents start using the bot.
+
 It stays on until you switch it off: set `TEACHING_ENABLED=false` and restart.
 
 ## How a tester teaches

@@ -1,5 +1,6 @@
 import type { DB } from '../db/index.js';
 import { redactQuestion } from '../db/unanswered.js';
+import { hashPhone } from '../phone.js';
 
 /**
  * Tester teaching. A tester (listed in TESTER_NUMBERS) who gets "I don't know" can reply
@@ -34,10 +35,23 @@ export class Teaching {
   /** The last question each tester got no answer to. In memory only (gone on restart). */
   private readonly lastQuestion = new Map<string, { question: string; at: number }>();
 
-  constructor(private readonly testers: ReadonlyMap<string, string>) {}
+  /**
+   * testers: number → name, or 'all' (everyone may suggest; testing period). With 'all' a
+   * suggestion is labelled "Tester" + 4 characters of the coded number, so the school can tell
+   * suggestions from the same person apart without the number ever being stored.
+   */
+  constructor(
+    private readonly testers: ReadonlyMap<string, string> | 'all',
+    private readonly hashSecret = '',
+  ) {}
 
   isTester(phone: string): boolean {
-    return this.testers.has(phone);
+    return this.testers === 'all' || this.testers.has(phone);
+  }
+
+  private nameOf(phone: string): string | undefined {
+    if (this.testers === 'all') return `Tester ${hashPhone(phone, this.hashSecret).slice(0, 4)}`;
+    return this.testers.get(phone);
   }
 
   /** Remembers what a tester just asked that had no answer, so "teach:" knows what it answers. */
@@ -51,7 +65,7 @@ export class Teaching {
    * Returns the reply text, or null when the message is not a tester's teach command.
    */
   handle(db: DB, phone: string, text: string, now: Date): string | null {
-    const tester = this.testers.get(phone);
+    const tester = this.nameOf(phone);
     const answer = tester === undefined ? null : parseTeach(text);
     if (tester === undefined || answer === null) return null;
     if (!answer) return TEACH_REPLIES.empty;

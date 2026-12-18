@@ -121,6 +121,31 @@ describe('tester teaching', () => {
   });
 });
 
+describe('TESTER_NUMBERS=all (testing period: everyone may suggest)', () => {
+  it('anyone can suggest; labelled by a short code, never the number; still needs approval', async () => {
+    const { t } = setup(false);
+    const teaching = new Teaching('all', 'test-secret-1234567890');
+    const deps = { db: t.db, provider: t.provider, logger: t.logger, schoolName: 'EduVest', phoneHashSecret: 'x'.repeat(20), retentionDays: 90, teaching };
+    let n = 0;
+    const say = (text: string, from: string) => handleIncoming(deps, { id: `a${++n}`, from, timestamp: '', type: 'text', text });
+    for (const from of [TESTER, PARENT]) {
+      await say(QUESTION, from);
+      await say(`teach: ${ANSWER}`, from);
+    }
+    const rows = listSuggestions(t.db);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.tester).toMatch(/^Tester [0-9a-f]{4}$/);
+    expect(rows[0]!.tester).not.toBe(rows[1]!.tester);
+    expect(JSON.stringify(rows)).not.toMatch(/26377\d+/);
+    await say(QUESTION, PARENT);
+    expect(JSON.stringify((t.provider as SimulatorProvider).transcript(PARENT).at(-1))).not.toContain('Wednesdays');
+  });
+
+  it('is read from the setting', () => {
+    expect(loadConfig({ NODE_ENV: 'test', TESTER_NUMBERS: 'ALL' }).TESTER_NUMBERS).toBe('all');
+  });
+});
+
 describe('school approval (npm run suggestions)', () => {
   it('approving adds a validated FAQ to the content file and the bot answers it', async () => {
     const { t, say, contentFile } = setup();
@@ -168,7 +193,7 @@ describe('school approval (npm run suggestions)', () => {
 describe('TESTER_NUMBERS setting', () => {
   it('reads numbers with optional names', () => {
     const cfg = loadConfig({ NODE_ENV: 'test', TEACHING_ENABLED: 'true', TESTER_NUMBERS: '+263 77 123 4567=Tendai, 263772345678' });
-    expect([...cfg.TESTER_NUMBERS]).toEqual([['+263771234567', 'Tendai'], ['+263772345678', 'Tester 2']]);
+    expect([...(cfg.TESTER_NUMBERS as Map<string, string>)]).toEqual([['+263771234567', 'Tendai'], ['+263772345678', 'Tester 2']]);
     expect(cfg.TEACHING_ENABLED).toBe(true);
   });
 

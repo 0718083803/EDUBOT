@@ -35,7 +35,9 @@ export function buildPipelineDeps({ config, db, provider, logger }: AppDeps): Pi
     phoneHashSecret: config.PHONE_HASH_SECRET,
     retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
     limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
-    ...(config.TEACHING_ENABLED && config.TESTER_NUMBERS.size > 0 ? { teaching: new Teaching(config.TESTER_NUMBERS) } : {}),
+    ...(config.TEACHING_ENABLED && (config.TESTER_NUMBERS === 'all' || config.TESTER_NUMBERS.size > 0)
+      ? { teaching: new Teaching(config.TESTER_NUMBERS, config.PHONE_HASH_SECRET) }
+      : {}),
   };
 }
 
