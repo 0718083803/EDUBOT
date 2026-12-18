@@ -6,6 +6,7 @@ import { validateOutgoing } from '../whatsapp/limits.js';
 import type { WhatsAppProvider } from '../whatsapp/provider.js';
 import type { IncomingMessage, OutgoingMessage, ParsedWebhook } from '../whatsapp/types.js';
 import { loadBotContext } from './content.js';
+import { RATE_LIMIT_NOTICE, type RateLimiter } from './rateLimit.js';
 import { text } from './messages.js';
 import { routeMessage, type Router } from './router.js';
 import { loadSession, saveSession } from './session.js';
@@ -22,11 +23,15 @@ export interface PipelineDeps {
   route?: Router;
   /** Override for tests; defaults to the real clock. */
   clock?: () => Date;
+  /** Per-phone flood protection. Optional so unit tests can leave it out. */
+  limiter?: RateLimiter;
 }
 
 export interface HandleResult {
   duplicate: boolean;
   replies: number;
+  /** Set when the per-phone rate limit stopped normal processing. */
+  limited?: 'notify' | 'drop';
 }
 
 export const INVALID_REPLY_FALLBACK = 'Sorry, something went wrong showing that. Type *menu* to start again.';
@@ -49,6 +54,18 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
   const { db, provider, logger } = deps;
   const route = deps.route ?? routeMessage;
   const now = (deps.clock ?? (() => new Date()))();
+
+  if (deps.limiter) {
+    const decision = deps.limiter.check(hashPhone(message.from, deps.phoneHashSecret), now.getTime());
+    if (decision !== 'allow') {
+      logger.warn({ decision }, 'rate limit reached for a sender');
+      if (decision === 'notify') {
+        const isSample = loadBotContext(db, { schoolName: deps.schoolName, retentionDays: deps.retentionDays }).isSample;
+        await sendAndLog(deps, text({ to: message.from, isSample }, RATE_LIMIT_NOTICE));
+      }
+      return { duplicate: false, replies: decision === 'notify' ? 1 : 0, limited: decision };
+    }
+  }
 
   const prepared = db.transaction(() => {
     const inserted = db

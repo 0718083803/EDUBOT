@@ -63,3 +63,32 @@ describe('config validation (Zod)', () => {
     expect(isMetaConfigured(full)).toBe(true);
   });
 });
+
+describe('production with Meta', () => {
+  const prod = {
+    NODE_ENV: 'production',
+    WHATSAPP_PROVIDER: 'meta',
+    PHONE_HASH_SECRET: 'a-real-production-secret-value',
+  };
+  it('requires every Meta secret', () => {
+    expect(() => loadConfig(prod)).toThrow(/META_ACCESS_TOKEN.*\n.*META_PHONE_NUMBER_ID.*\n.*META_APP_SECRET.*\n.*META_VERIFY_TOKEN/s);
+  });
+  it('rejects a phone NUMBER where the Phone Number ID belongs, and a short verify token', () => {
+    const err = (() => {
+      try {
+        loadConfig({ ...prod, META_ACCESS_TOKEN: 'x', META_PHONE_NUMBER_ID: '+263 77 386 2048', META_APP_SECRET: 'y', META_VERIFY_TOKEN: 'short' });
+      } catch (e) {
+        return String(e);
+      }
+      return '';
+    })();
+    expect(err).toContain('META_PHONE_NUMBER_ID: must be the numeric Phone Number ID');
+    expect(err).toContain('META_VERIFY_TOKEN: must be at least 16 characters');
+    expect(err).not.toContain('+263 77 386 2048'); // values are never echoed
+  });
+  it('accepts a complete production config', () => {
+    const cfg = loadConfig({ ...prod, META_ACCESS_TOKEN: 'x', META_PHONE_NUMBER_ID: '109876543210', META_APP_SECRET: 'y', META_VERIFY_TOKEN: 'a-long-verify-token-123' });
+    expect(cfg.META_API_VERSION).toBe('v25.0');
+    expect(cfg.LOAD_CONTENT_ON_START).toBe(false);
+  });
+});

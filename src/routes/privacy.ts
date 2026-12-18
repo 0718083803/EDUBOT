@@ -1,0 +1,86 @@
+import { Router } from 'express';
+import { loadBotContext } from '../bot/content.js';
+import type { DB } from '../db/index.js';
+
+/**
+ * Public privacy notice at GET /privacy — Meta requires a privacy policy URL before the app can
+ * go Live. Built from the SAME settings the bot uses (retention days, session minutes, office
+ * contacts), so it can never promise something the system doesn't do.
+ *
+ * ⚠️ The school must approve this wording before it is published (see docs/meta-setup.md).
+ */
+export function privacyRouter(db: DB, opts: { schoolName: string; retentionDays: number }): Router {
+  const router = Router();
+  router.get('/privacy', (_req, res) => {
+    const ctx = loadBotContext(db, opts);
+    res.type('html').send(privacyPage(ctx.schoolName, ctx.retentionDays, ctx.sessionMinutes, ctx.profile));
+  });
+  return router;
+}
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+export function privacyPage(
+  schoolName: string,
+  retentionDays: number,
+  sessionMinutes: number,
+  profile: { officePhone: string; officeEmail: string; schoolAddress: string },
+): string {
+  const name = esc(schoolName);
+  const contact = [
+    profile.officePhone && `Phone / WhatsApp: ${esc(profile.officePhone)}`,
+    profile.officeEmail && `Email: ${esc(profile.officeEmail)}`,
+    profile.schoolAddress && `Address: ${esc(profile.schoolAddress)}`,
+  ].filter(Boolean);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy notice: ${name} WhatsApp assistant (EDUBOT)</title>
+<style>
+  body { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #1f2933; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 2rem; }
+  footer { margin-top: 3rem; font-size: .9rem; color: #52606d; }
+</style>
+</head>
+<body>
+<h1>Privacy notice: ${name} WhatsApp assistant (EDUBOT)</h1>
+<p>EDUBOT is an automated WhatsApp assistant that answers general questions about ${name}:
+fees, enrolment, campuses, uniforms, transport and school life. This notice explains what
+happens to your information when you message it.</p>
+
+<h2>What we keep</h2>
+<ul>
+  <li><strong>We do not store the text of your messages.</strong> Each message is read to choose
+  an answer and is then discarded.</li>
+  <li>We keep a record that a message was sent or received (the date and the type of message),
+  linked to a coded (hashed) form of your phone number, for <strong>${retentionDays} days</strong>.
+  It is then deleted automatically. We use it to check that the service works and how much it is used.</li>
+  <li>To understand follow-up questions, EDUBOT remembers where you are in the conversation
+  (for example which topic you last asked about) for <strong>${sessionMinutes} minutes</strong>.
+  This is linked to your phone number and deleted when it expires.</li>
+</ul>
+
+<h2>What EDUBOT does not do</h2>
+<ul>
+  <li>It does not show or collect learners' records, results, fee balances or attendance.</li>
+  <li>It does not send marketing or announcements.</li>
+  <li>It does not sell or share your information for advertising.</li>
+</ul>
+<p>Please do not send passwords, PINs, bank card details or other sensitive information.</p>
+
+<h2>WhatsApp and Meta</h2>
+<p>Messages are delivered through WhatsApp, a service of Meta Platforms. WhatsApp's own terms
+and privacy policy apply to how WhatsApp handles your messages.</p>
+
+<h2>Your choices</h2>
+<p>You can stop using the assistant at any time by not sending further messages. To ask about
+your information, or to ask us to delete it sooner, contact the school:</p>
+${contact.length ? `<ul>${contact.map((c) => `<li>${c}</li>`).join('')}</ul>` : '<p>Please contact the school office.</p>'}
+
+<footer>${name} · EDUBOT</footer>
+</body>
+</html>`;
+}

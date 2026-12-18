@@ -30,7 +30,7 @@ WhatsApp (Meta Cloud API)          Simulator UI (public/simulator.*)
                        ▼
         whatsapp/provider.ts  WhatsAppProvider
           ├─ simulator.ts   (in-memory transcripts)
-          └─ metaCloud.ts   (stub until Phase 7)
+          └─ metaCloud.ts   (Graph API send, verify-token handshake, X-Hub-Signature-256 check)
                        ▼
              db/ (SQLite via better-sqlite3)
 ```
@@ -46,7 +46,9 @@ input route; it does not contain its own bot logic.
 | Provider interface with `parseWebhook(rawBody, headers)` | Meta's `X-Hub-Signature-256` is an HMAC over the exact raw bytes; the webhook route uses `express.raw()` and no JSON parser runs before it |
 | Ack webhook first, process after (`setImmediate`) | Slow processing must not cause Meta to retry; Phase 7 may move this onto a durable queue |
 | Dedupe on `webhook_events(provider, event_id)` | Meta can deliver the same event more than once |
-| Meta stub returns 503 (unconfigured) / 501 (configured) | Fails safely; never contacts Meta before Phase 7 |
+| Meta provider checks `X-Hub-Signature-256` before parsing | Unsigned or forged webhooks are rejected (401); events for other numbers on the same WhatsApp account are ignored |
+| Retry sends only on 429 / 5xx, never on network errors | A timeout may mean Meta already delivered it; retrying would double the reply |
+| Per-phone rate limit (in memory, keyed by phone hash) | Stops a stuck phone or spammer from making EDUBOT send unlimited replies |
 | SQLite, WAL, `foreign_keys = ON`, portable SQL | Simple single-instance deployment; plan a PostgreSQL migration if EDUBOT grows to multiple instances/campuses |
 | Versioned SQL migrations, one transaction per file | A failed migration leaves no partial schema; reruns are no-ops |
 | Full schema in migration 001 | Later phases build on a reviewed data model instead of churning it |
@@ -141,13 +143,13 @@ deactivated, not deleted. `"sample": true` files must use placeholder contacts o
 - Matching is rule-based; unusual wording may need extra keywords or a synonym.
 - Conversation context lasts only as long as the session (default 30 minutes).
 - Typed option numbers work only while a clarification is waiting.
-- English only; no per-phone rate limiting yet (Phase 6).
+- English only. The rate limiter is in memory (resets on restart; one server only).
 - Simulator transcripts are in memory and lost on restart.
 - No admin authentication exists yet; there are no admin routes.
 - Webhook processing is in-process (not a durable queue); a crash between ack and processing loses that event.
-- Meta Cloud API is a stub: no signature verification, handshake or sending.
+- Meta errors are logged by numeric code only (e.g. `meta_131047`); Meta's error text is not logged because it can echo content.
 - Delivery status updates are parsed but not yet recorded (Phase 5).
-- The Docker image was written but not built in the Phase 1 environment (Docker not installed).
+- The Docker image and docker-compose stack were written but not built in the development environment (Docker not installed); first build happens on the server.
 
 ## Roadmap
 

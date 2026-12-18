@@ -1,0 +1,37 @@
+# EDUBOT production stack: the bot + Caddy (automatic HTTPS).
+# See docs/deploying.md. Secrets live in .env on the server (never in git).
+services:
+  edubot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      WHATSAPP_PROVIDER: meta
+      DATABASE_PATH: /data/edubot.db
+      LOAD_CONTENT_ON_START: "true"
+      CONTENT_FILE: /app/data/content/school-content.json
+    volumes:
+      - ./data/db:/data # database + backups (persist across restarts and rebuilds)
+      - ./data/content:/app/data/content:ro # school content: edit on the server, then restart
+    expose:
+      - "3000" # reachable only by Caddy, not from the internet
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - edubot
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. eduvest-bot.duckdns.org}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,8 +1,8 @@
 # EDUBOT — EduVest School WhatsApp Assistant
 
 EDUBOT is EduVest's official WhatsApp information service for parents, guardians and students.
-It is being built in phases and tested locally with a **simulator** until the school's WhatsApp
-Business number is registered with Meta.
+It is built in phases. Locally it runs with a **simulator**; in production it connects to the
+school's number through the Meta WhatsApp Cloud API (see [Going live](#going-live)).
 
 > **Status: Phase 2 (core chatbot) complete, with the school's real information loaded.** Parents
 > can browse school information by topic, type questions, find office contacts and read how the
@@ -60,8 +60,12 @@ Invalid configuration stops the server with a list of the offending **field name
 | `MESSAGE_LOG_RETENTION_DAYS` | `90` | Message metadata older than this is purged daily |
 | `PHONE_HASH_SECRET` | dev value | Key for hashing phone numbers in `message_log`. **Must be changed in production** (≥16 chars) |
 | `WHATSAPP_PROVIDER` | `simulator` | `simulator` or `meta`. Simulator is refused in production |
-| `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | — | Leave blank until Phase 7 |
-| `META_API_VERSION` | `v21.0` | Graph API version |
+| `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | — | Required when `WHATSAPP_PROVIDER=meta` in production. See [docs/meta-setup.md](docs/meta-setup.md) |
+| `META_API_VERSION` | `v25.0` | Graph API version |
+| `RATE_LIMIT_PER_MINUTE` | `20` | Messages one phone may send per minute; then one "please wait" notice and silence until the minute passes |
+| `LOAD_CONTENT_ON_START`, `CONTENT_FILE` | `false`, `data/content/school-content.json` | Load school content at every start (set by docker-compose). A broken file stops start-up; sample content is refused in production |
+| `DOMAIN` | — | Public HTTPS address for Caddy (docker-compose only) |
+| `META_API_VERSION` | `v25.0` | Graph API version |
 
 ## Editing school information
 
@@ -117,7 +121,7 @@ src/
   phone.ts             E.164 validation, phone hashing
   db/                  connection (WAL, foreign keys), migration runner, retention purge
   db/migrations/       versioned SQL (001_initial.sql = full schema)
-  whatsapp/            provider interface, simulator, Meta Cloud API stub
+  whatsapp/            provider interface, simulator, Meta Cloud API
   bot/pipeline.ts      the single path for every incoming message (transaction, then send)
   bot/router.ts        pure conversation router
   bot/flows/           one reply type per file: welcome, answer, clarify, fallback, contact, info, menu, topics, category
@@ -137,7 +141,8 @@ docs/                  architecture notes and OpenAPI spec
 | Method & path | Purpose |
 | --- | --- |
 | `GET /health` | Liveness + database check (`200 ok` / `503 degraded`) |
-| `GET /webhook` | Provider subscription handshake (Meta: Phase 7) |
+| `GET /webhook` | Provider subscription handshake (Meta verify token) |
+| `GET /privacy` | Public privacy notice (Meta requires its URL), built from real settings |
 | `POST /webhook` | Incoming WhatsApp events; raw body preserved, 200 ack, processed after |
 | `POST /sim/send` | Simulator only: send a message as a test phone |
 | `GET/DELETE /sim/conversations/:phone` | Simulator only: read a transcript / start a new conversation |
@@ -153,7 +158,8 @@ docker run --rm -p 3000:3000 -v edubot-data:/data -e NODE_ENV=development edubot
 ```
 
 The image defaults to `NODE_ENV=production`, which **refuses to start with the simulator** and
-requires a real `PHONE_HASH_SECRET`. During Phase 1 run it with `NODE_ENV=development` as above.
+requires a real `PHONE_HASH_SECRET`. Run it with `NODE_ENV=development` as above to try it locally.
+For production use `docker compose` (bot + Caddy HTTPS): see [docs/deploying.md](docs/deploying.md).
 
 ## Data protection
 
@@ -180,15 +186,17 @@ See [docs/architecture.md](docs/architecture.md) for the full design and roadmap
 4. Admin dashboard — accounts, roles, FAQ/guardian/student management, audit log
 5. Broadcast engine — consent, previews, queue, templates, delivery tracking
 6. Testing and security hardening
-7. Meta Cloud API integration and deployment
+7. Meta Cloud API integration and deployment — **go-live of the FAQ bot brought forward (2026-12-18)**: real Meta provider, signed webhooks, rate limit, privacy page, Docker Compose + HTTPS, backups
 
 Each phase is reviewed and approved before the next begins.
 
-## Going live (Phase 7 preview)
+## Going live
 
-1. Create a Meta Business account and app; add the WhatsApp product; register the school number.
-2. Put the Phone Number ID, a permanent system-user access token, the app secret and a verify token in `.env`; set `WHATSAPP_PROVIDER=meta`.
-3. Deploy behind HTTPS.
-4. In the Meta dashboard, set the webhook URL to `https://<host>/webhook` and subscribe to `messages`.
-5. Submit announcement templates for approval.
-6. Test with authorised staff, then import real data only after school sign-off.
+1. **Server:** [docs/deploying.md](docs/deploying.md): free Oracle Cloud VM, DuckDNS address,
+   Docker Compose with automatic HTTPS, nightly backups, updating content, emergency stop.
+2. **Meta:** [docs/meta-setup.md](docs/meta-setup.md): add the school number (entered in Meta,
+   not in EDUBOT; EDUBOT only needs the *Phone number ID*), permanent token, app secret, webhook,
+   privacy policy, Live mode.
+
+What is live: school information and FAQs. Student records and announcements stay switched off
+until their phases are approved.

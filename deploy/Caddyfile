@@ -1,0 +1,15 @@
+# Caddy gets and renews a free HTTPS certificate for $DOMAIN automatically (Let's Encrypt).
+# No `log` directive on purpose: Caddy then keeps no access log, so the webhook handshake's
+# query string (which carries the verify token) is never written anywhere.
+{$DOMAIN} {
+	encode gzip
+
+	# Only these paths are public. Everything else is refused.
+	@public path /webhook /privacy /health
+	handle @public {
+		reverse_proxy edubot:3000
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

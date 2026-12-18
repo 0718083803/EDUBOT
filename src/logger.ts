@@ -72,7 +72,8 @@ export function safeError(err: unknown): Record<string, unknown> {
     .slice(0, 8);
   return {
     type: e.name,
-    ...(typeof e.code === 'string' || typeof e.code === 'number' ? { code: e.code } : {}),
+    // 'errorCode', not 'code': the scrubber hides any 'code' field (verification codes).
+    ...(typeof e.code === 'string' || typeof e.code === 'number' ? { errorCode: scrubString(String(e.code)) } : {}),
     ...(typeof e.status === 'number' ? { status: e.status } : {}),
     frames,
   };

@@ -4,10 +4,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Logger } from 'pino';
 import type { PipelineDeps } from './bot/pipeline.js';
+import { RateLimiter } from './bot/rateLimit.js';
 import type { AppConfig } from './config.js';
 import type { DB } from './db/index.js';
 import { errorHandler, notFoundHandler } from './errors.js';
 import { healthRouter } from './routes/health.js';
+import { privacyRouter } from './routes/privacy.js';
 import { simulatorRouter } from './routes/simulator.js';
 import { webhookRouter } from './routes/webhook.js';
 import type { WhatsAppProvider } from './whatsapp/provider.js';
@@ -35,6 +37,7 @@ export function createApp(deps: AppDeps): Express {
     schoolName: config.SCHOOL_NAME,
     phoneHashSecret: config.PHONE_HASH_SECRET,
     retentionDays: config.MESSAGE_LOG_RETENTION_DAYS,
+    limiter: new RateLimiter(config.RATE_LIMIT_PER_MINUTE),
   };
 
   const app = express();
@@ -43,6 +46,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(helmet());
 
   app.use(healthRouter(db, provider));
+  app.use(privacyRouter(db, { schoolName: config.SCHOOL_NAME, retentionDays: config.MESSAGE_LOG_RETENTION_DAYS }));
 
   // Webhook reads its own RAW body — mount before any JSON body parser.
   app.use(webhookRouter(pipeline));

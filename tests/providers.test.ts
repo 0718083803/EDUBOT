@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config.js';
 import { AppError } from '../src/errors.js';
 import { createProvider } from '../src/whatsapp/index.js';
@@ -51,45 +51,5 @@ describe('SimulatorProvider implements WhatsAppProvider', () => {
     const sim = new SimulatorProvider();
     for (let i = 0; i < 210; i++) await sim.send({ to: TEST_PHONE, type: 'text', text: String(i) });
     expect(sim.transcript(TEST_PHONE)).toHaveLength(200);
-  });
-});
-
-describe('MetaCloudProvider stub fails safely', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  const unconfigured = new MetaCloudProvider(loadConfig({ WHATSAPP_PROVIDER: 'meta' }));
-  const configured = new MetaCloudProvider(
-    loadConfig({
-      WHATSAPP_PROVIDER: 'meta',
-      META_ACCESS_TOKEN: 'EAAtesttokentesttokentesttoken',
-      META_PHONE_NUMBER_ID: '1234567890',
-      META_APP_SECRET: 'app-secret',
-      META_VERIFY_TOKEN: 'verify-me',
-    }),
-  );
-
-  it('reports "not configured" (503) when credentials are missing', async () => {
-    await expect(unconfigured.send({ to: TEST_PHONE, type: 'text', text: 'x' })).rejects.toMatchObject({
-      status: 503,
-      code: 'provider_not_configured',
-    });
-    expect(() => unconfigured.parseWebhook(raw({}))).toThrow(expect.objectContaining({ status: 503 }));
-    expect(() => unconfigured.verifySubscription({})).toThrow(expect.objectContaining({ status: 503 }));
-  });
-
-  it('reports "not implemented" (501) when configured, and never contacts Meta', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    await expect(configured.send({ to: TEST_PHONE, type: 'text', text: 'x' })).rejects.toMatchObject({
-      status: 501,
-      code: 'provider_not_implemented',
-    });
-    expect(() => configured.parseWebhook(raw({}))).toThrow(expect.objectContaining({ status: 501 }));
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it('does not leak credentials in its errors', async () => {
-    const err = await configured.send({ to: TEST_PHONE, type: 'text', text: 'x' }).catch((e: Error) => e);
-    expect(String((err as Error).message)).not.toContain('EAAtesttoken');
-    expect(String((err as Error).message)).not.toContain('app-secret');
   });
 });

@@ -39,7 +39,7 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     }
 
     // Error messages are never logged (they can echo user content); type/code/stack frames are.
-    const logFields = { error: safeError(err), method: req.method, path: req.path, status: appErr.status, code: appErr.code };
+    const logFields = { error: safeError(err), method: req.method, path: req.path, status: appErr.status, errorCode: appErr.code };
     if (appErr.status >= 500) logger.error(logFields, 'request failed');
     else logger.warn(logFields, 'request rejected');
 

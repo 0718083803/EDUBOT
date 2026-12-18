@@ -1,6 +1,8 @@
 import dotenv from 'dotenv';
 import { createApp } from './app.js';
+import { resolve } from 'node:path';
 import { ConfigError, isMetaConfigured, loadConfig } from './config.js';
+import { applyContent, readContentFile } from './content/load.js';
 import { openDatabase } from './db/index.js';
 import { runMigrations } from './db/migrate.js';
 import { purgeExpiredData } from './db/retention.js';
@@ -23,6 +25,26 @@ const db = openDatabase(config.DATABASE_PATH);
 
 const migrations = runMigrations(db);
 logger.info({ applied: migrations.applied, upToDate: migrations.skipped.length }, 'database migrations checked');
+
+// Production deploys load the school content file on every start (idempotent: unchanged
+// content changes nothing). A broken file stops the start-up, so a bad edit can't go live.
+if (config.LOAD_CONTENT_ON_START) {
+  const file = resolve(config.CONTENT_FILE);
+  try {
+    const content = readContentFile(file);
+    if (content.sample && config.NODE_ENV === 'production') {
+      throw new Error('this is SAMPLE content ("sample": true); production only accepts the official school content');
+    }
+    const result = applyContent(db, content);
+    logger.info(
+      { faqs: result.faqs, topics: result.categories, settingsChanged: result.settingsChanged, sample: result.sample },
+      result.noChanges ? 'school content up to date' : 'school content loaded',
+    );
+  } catch (err) {
+    console.error(`Could not load school content from ${file}:\n${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
+}
 
 const provider = createProvider(config);
 if (provider.name === 'meta' && !isMetaConfigured(config)) {

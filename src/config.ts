@@ -26,7 +26,15 @@ export const configSchema = z
     META_PHONE_NUMBER_ID: optionalString,
     META_APP_SECRET: optionalString,
     META_VERIFY_TOKEN: optionalString,
-    META_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v21.0'),
+    META_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v25.0'),
+
+    /** Messages one phone may send per minute before EDUBOT stops replying for a while. */
+    RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(20),
+    /** Load this content file into the database at startup (production deploys). */
+    LOAD_CONTENT_ON_START: z
+      .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
+      .transform((v) => v === 'true'),
+    CONTENT_FILE: z.string().min(1).default('data/content/school-content.json'),
   })
   .superRefine((cfg, ctx) => {
     if (cfg.NODE_ENV === 'production' && cfg.PHONE_HASH_SECRET === 'dev-only-change-me-please') {
@@ -35,6 +43,17 @@ export const configSchema = z
         path: ['PHONE_HASH_SECRET'],
         message: 'PHONE_HASH_SECRET must be changed from the development default in production',
       });
+    }
+    if (cfg.NODE_ENV === 'production' && cfg.WHATSAPP_PROVIDER === 'meta') {
+      for (const key of ['META_ACCESS_TOKEN', 'META_PHONE_NUMBER_ID', 'META_APP_SECRET', 'META_VERIFY_TOKEN'] as const) {
+        if (!cfg[key]) ctx.addIssue({ code: 'custom', path: [key], message: 'is required in production' });
+      }
+      if (cfg.META_VERIFY_TOKEN && cfg.META_VERIFY_TOKEN.length < 16) {
+        ctx.addIssue({ code: 'custom', path: ['META_VERIFY_TOKEN'], message: 'must be at least 16 characters in production' });
+      }
+      if (cfg.META_PHONE_NUMBER_ID && !/^\d{5,30}$/.test(cfg.META_PHONE_NUMBER_ID)) {
+        ctx.addIssue({ code: 'custom', path: ['META_PHONE_NUMBER_ID'], message: 'must be the numeric Phone Number ID from Meta (not the phone number)' });
+      }
     }
     if (cfg.NODE_ENV === 'production' && cfg.WHATSAPP_PROVIDER === 'simulator') {
       ctx.addIssue({
