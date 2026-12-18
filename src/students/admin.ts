@@ -62,12 +62,20 @@ export function findStudentId(db: DB, admissionNo: string): number {
 }
 
 /** Links a guardian to a learner with the record types they may see (re-linking updates it). */
+/** Rows that came from ESMS are managed there (docs/esms-integration-plan.md, D13 narrowed). */
+function refuseEsms(db: DB, table: 'guardians' | 'students', id: number): void {
+  const row = db.prepare(`SELECT source FROM ${table} WHERE id = ?`).get(id) as { source: string } | undefined;
+  if (row?.source === 'esms') throw new Error('This record comes from the school system (ESMS). Change it there.');
+}
+
 export function linkGuardian(
   db: DB,
   a: { guardianId: number; studentId: number; relationship?: Relationship; results: boolean; fees: boolean; attendance: boolean; by: string },
   now = new Date(),
 ): void {
   const by = requireBy(a.by);
+  refuseEsms(db, 'guardians', a.guardianId);
+  refuseEsms(db, 'students', a.studentId);
   const nowIso = now.toISOString();
   db.prepare(
     `INSERT INTO guardian_permissions (guardian_id, student_id, relationship, can_view_results, can_view_fees, can_view_attendance, active, revoked_at, created_at, updated_at)
@@ -82,6 +90,7 @@ export function linkGuardian(
 /** Makes a new code (cancels the old one). Returns it ONCE: give it to the parent in person. */
 export function issueGuardianCode(db: DB, secret: string, a: { guardianId: number; by: string }, now = new Date()): string {
   const by = requireBy(a.by);
+  refuseEsms(db, 'guardians', a.guardianId);
   const status = (db.prepare('SELECT status FROM guardians WHERE id = ?').get(a.guardianId) as { status: string } | undefined)?.status;
   if (!status) throw new Error('No such guardian.');
   if (status === 'revoked' || status === 'suspended') throw new Error(`This guardian is ${status}; restore them before issuing a code.`);
@@ -110,6 +119,7 @@ export function revokeGuardian(db: DB, a: { guardianId: number; studentId?: numb
 /** Lets a revoked or suspended guardian back in (they must verify again with a new code). */
 export function restoreGuardian(db: DB, a: { guardianId: number; by: string }, now = new Date()): void {
   const by = requireBy(a.by);
+  refuseEsms(db, 'guardians', a.guardianId);
   db.prepare("UPDATE guardians SET status = 'pending', updated_at = ? WHERE id = ?").run(now.toISOString(), a.guardianId);
   audit(db, by, 'guardian.restore', 'guardian', a.guardianId, now);
 }

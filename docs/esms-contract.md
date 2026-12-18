@@ -1,7 +1,31 @@
 # ESMS → EDUBOT integration contract (Stage 0)
 
-**Status: DRAFT v1, for approval.** This document and [esms-openapi.yaml](esms-openapi.yaml) are
-the whole of Stage 0. No code has been changed. Both sides will be built against this contract
+**Status: v1.1. v1 approved 2026-12-18. The v1.1 clarifications below were found while building
+Stage A and need confirming at the Stage A review.** This document and [esms-openapi.yaml](esms-openapi.yaml)
+are the contract. EDUBOT's side is built (Stage A, `src/esms/`).
+
+### v1.1 clarifications (from building Stage A)
+1. **`billed_minor` and `paid_minor` can't be negative** (0 to 100,000,000); only `balance_minor` can.
+2. **Events within one batch must have increasing `sequence`**, otherwise `422` with problem `sequence_not_increasing`.
+3. **One WhatsApp number = one guardian.** A `guardian.upsert` with a number another guardian
+   already has gets `422` with problem `phone_in_use`. If two parents share a phone, the school
+   must choose which guardian record carries it in ESMS.
+4. **A phone number change, or a return from `suspended`/`revoked`,** puts the guardian back to
+   "not verified" and withdraws their WhatsApp YES. The person holding the number must use a new
+   code and agree again before seeing anything.
+5. **Removes and withdrawals of things EDUBOT doesn't hold are accepted and do nothing.** Only
+   upserts, releases and summaries that refer to an unknown guardian or learner are `422 unknown_reference`.
+6. **`learner.remove` deletes that learner's results, fees and attendance in EDUBOT**, and
+   `guardian.remove` frees the phone number. Their ids stay in the access log.
+7. **Code requests can't be replayed:** repeating a code request's `Idempotency-Key` gets
+   `409 idempotency_conflict` (never the code), because EDUBOT never stores codes.
+8. **Snapshots:** a repeated `snapshot_id` after it has been applied gets `422`
+   (`snapshot_already_applied`). A link listed twice in one snapshot gets `422` (`duplicate_link`).
+9. **The staff command (`npm run guardians`)** refuses to link, restore or issue codes for
+   ESMS-owned records. Its emergency `revoke` still works, but the next ESMS event or snapshot
+   restores what ESMS says, so the change must also be made in ESMS.
+10. **The real-data gate** is open only when EDUBOT has both `STUDENT_DATA_APPROVAL_REF` and
+    `SECURITY_REVIEW_REF` set. Both sides will be built against this contract
 (EDUBOT in Stage A, ESMS in Stage B), so any change to it later needs a new version and approval.
 
 Background and decisions: [esms-integration-plan.md](esms-integration-plan.md) (v2). Approved Phase 3
@@ -246,7 +270,8 @@ indexes, field paths and references.
 | `sort_key` | `^\d{4}-[0-9A-Za-z]{1,10}$` (used to choose the "latest" term or period) |
 | `percentage` | 0–100, at most 1 decimal place |
 | `grade` | 1–4 characters or `null` |
-| `*_minor` | Integers, \|value\| ≤ 100,000,000 |
+| `billed_minor`, `paid_minor` | Integers 0 to 100,000,000 |
+| `balance_minor` | Integer, \|value\| ≤ 100,000,000 (negative = credit) |
 | Timestamps | RFC 3339 UTC (`Z`); `date` is `YYYY-MM-DD` |
 | Unknown fields | Rejected (`422`), so a mistake can't silently send extra personal data |
 

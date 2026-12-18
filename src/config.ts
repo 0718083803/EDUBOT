@@ -44,6 +44,34 @@ export const configSchema = z
       .transform((v) => v === 'true'),
     /** Production only: reference of the school's written approval to use real student data. */
     STUDENT_DATA_APPROVAL_REF: optionalString,
+    /** Reference of the completed Phase 6 security review. With the approval above, opens the real-data gate. */
+    SECURITY_REVIEW_REF: optionalString,
+
+    /** ESMS integration (docs/esms-contract.md). Off unless switched on. */
+    ESMS_INTEGRATION_ENABLED: z
+      .preprocess(emptyToUndefined, z.enum(['true', 'false']).optional())
+      .transform((v) => v === 'true'),
+    /** Shared signing secrets: "k1:<base64>[,k2:<base64>]", at most two, each at least 32 bytes. */
+    ESMS_KEYS: z
+      .preprocess(emptyToUndefined, z.string().optional())
+      .transform((v, ctx) => {
+        const keys = new Map<string, Buffer>();
+        if (!v) return keys;
+        for (const item of v.split(',').map((s) => s.trim()).filter(Boolean)) {
+          const m = /^([a-z0-9]{1,16}):([A-Za-z0-9+/]+={0,2})$/.exec(item);
+          const secret = m ? Buffer.from(m[2]!, 'base64') : undefined;
+          if (!m || !secret || secret.length < 32 || keys.has(m[1]!)) {
+            ctx.addIssue({ code: 'custom', message: 'each key must be "<id>:<base64 of at least 32 bytes>", ids unique' });
+            return z.NEVER;
+          }
+          keys.set(m[1]!, secret);
+        }
+        if (keys.size > 2) {
+          ctx.addIssue({ code: 'custom', message: 'at most two keys may be active (for rotation)' });
+          return z.NEVER;
+        }
+        return keys;
+      }),
 
     /** Tester teaching: listed testers can suggest answers with "teach: ...". On until switched off. */
     TEACHING_ENABLED: z
@@ -99,6 +127,15 @@ export const configSchema = z
         path: ['STUDENT_SERVICES_ENABLED'],
         message: 'student services cannot run on the linked WhatsApp mode (it cannot always see the sender\'s real number)',
       });
+    }
+    if (cfg.ESMS_INTEGRATION_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked') {
+      ctx.addIssue({ code: 'custom', path: ['ESMS_INTEGRATION_ENABLED'], message: 'the ESMS integration cannot run on the linked WhatsApp mode' });
+    }
+    if (cfg.ESMS_INTEGRATION_ENABLED && cfg.ESMS_KEYS.size === 0) {
+      ctx.addIssue({ code: 'custom', path: ['ESMS_KEYS'], message: 'required when ESMS_INTEGRATION_ENABLED=true' });
+    }
+    if (cfg.ESMS_INTEGRATION_ENABLED && !cfg.STUDENT_SERVICES_ENABLED) {
+      ctx.addIssue({ code: 'custom', path: ['ESMS_INTEGRATION_ENABLED'], message: 'needs STUDENT_SERVICES_ENABLED=true' });
     }
     if (cfg.STUDENT_SERVICES_ENABLED && cfg.NODE_ENV === 'production' && !cfg.STUDENT_DATA_APPROVAL_REF) {
       ctx.addIssue({

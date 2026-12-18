@@ -7,6 +7,7 @@ import type { PipelineDeps } from './bot/pipeline.js';
 import { RateLimiter } from './bot/rateLimit.js';
 import { Teaching } from './bot/teaching.js';
 import { StudentServices } from './students/service.js';
+import { esmsRouter } from './esms/router.js';
 import type { AppConfig } from './config.js';
 import type { DB } from './db/index.js';
 import { errorHandler, notFoundHandler } from './errors.js';
@@ -60,6 +61,9 @@ export function createApp(deps: AppDeps): Express {
 
   app.use(healthRouter(db, provider));
   app.use(privacyRouter(db, { schoolName: config.SCHOOL_NAME, retentionDays: config.MESSAGE_LOG_RETENTION_DAYS, studentServices: config.STUDENT_SERVICES_ENABLED }));
+
+  // ESMS integration reads its own RAW body (signed bytes). Answers 503 unless switched on.
+  app.use(esmsRouter({ db, config, logger }));
 
   // Webhook reads its own RAW body — mount before any JSON body parser.
   app.use(webhookRouter(pipeline));

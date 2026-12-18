@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EDUBOT ESMS integration API
-  version: 1.0.0-draft
+  version: 1.1.0
   summary: Outbound-only API that the EduVest School Management System (ESMS) calls on EDUBOT.
   description: |
     Stage 0 contract (DRAFT, awaiting approval). The prose rules in docs/esms-contract.md are part of
@@ -244,6 +244,7 @@ components:
     ShortText: { type: string, minLength: 1, maxLength: 40, pattern: '^[^\x00-\x1F\x7F]+$' }
     SortKey: { type: string, pattern: '^\d{4}-[0-9A-Za-z]{1,10}$' }
     Minor: { type: integer, minimum: -100000000, maximum: 100000000 }
+    Amount: { type: integer, minimum: 0, maximum: 100000000 }
 
     Permissions:
       type: object
@@ -480,8 +481,8 @@ components:
                 learner_ref: { $ref: '#/components/schemas/LearnerRef' }
                 period: { $ref: '#/components/schemas/Period' }
                 currency: { type: string, pattern: '^[A-Z]{3}$' }
-                billed_minor: { $ref: '#/components/schemas/Minor' }
-                paid_minor: { $ref: '#/components/schemas/Minor' }
+                billed_minor: { $ref: '#/components/schemas/Amount' }
+                paid_minor: { $ref: '#/components/schemas/Amount' }
                 balance_minor: { $ref: '#/components/schemas/Minor' }
                 as_of: { $ref: '#/components/schemas/Timestamp' }
 

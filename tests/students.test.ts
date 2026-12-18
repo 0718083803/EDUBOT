@@ -139,6 +139,25 @@ describe('Phase 3: verification', () => {
   });
 });
 
+describe('Phase 3: shortcuts parents actually use', () => {
+  it('typing the office code straight away works, for the number it was issued to only', async () => {
+    const { say, codes } = setup();
+    expect(await say(STRANGER, codes[P1]!)).not.toContain('verified'); // someone else's number: nothing
+    const reply = await say(P1, codes[P1]!);
+    expect(reply).toContain("you're verified");
+    expect(reply).toContain('Reply *YES*');
+  });
+
+  it('a bare "results" (no FAQ answer) starts the verified flow, not "coming soon"', async () => {
+    const { say, signIn, later } = setup();
+    await signIn(P1);
+    later(1); // the conversation has expired; verification has not
+    const reply = await say(P1, 'results');
+    expect(reply).not.toContain('coming soon');
+    expect(reply).toContain('Which child?');
+  });
+});
+
 describe('Phase 3: one family can never see another family\'s records', () => {
   it('only their own children are listed, and typing another number does not reach other learners', async () => {
     const { say, signIn } = setup();

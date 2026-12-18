@@ -209,3 +209,17 @@ See README. Each phase is planned, reviewed and approved separately.
 
 The session keeps `stu: { step, want?, childId?, offered? }` for navigation only.
 See [student-services.md](student-services.md).
+
+## ESMS integration (Stage A)
+
+`src/esms/` is EDUBOT's side of [esms-contract.md](esms-contract.md). It is mounted at
+`/integrations/esms/v1` and answers `503` unless `ESMS_INTEGRATION_ENABLED=true`.
+
+- `auth.ts`: HMAC-SHA256 request signatures (two keys for rotation), a ±5-minute window, 60 requests a minute per key.
+- `idempotency.ts`: accepted keys and responses kept 8 days. Codes are never stored, so a repeated code request gets a 409.
+- `schemas.ts`: Zod copies of the contract. Unknown fields are refused, and permissions have no defaults.
+- `apply.ts`: applies a batch in **one transaction**, with a sequence number per subject, so late
+  retries can't undo newer changes. ESMS rows are `source = 'esms'` with `external_ref`.
+- `snapshot.ts`: nightly full list of links. Missing links are switched off, and events newer than the snapshot win.
+- `feedback.ts`: what ESMS polls (verification, consent changes).
+- Phase 3's `canView()` stays the only access decision. ESMS only supplies the data.

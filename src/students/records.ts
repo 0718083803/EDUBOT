@@ -20,8 +20,8 @@ const money = (cents: number, currency: string) =>
 export function recordText(db: DB, studentId: number, type: RecordType, now: Date): string | null {
   if (type === 'results') {
     const latest = db
-      .prepare('SELECT term FROM results WHERE student_id = ? AND published = 1 ORDER BY term DESC LIMIT 1')
-      .get(studentId) as { term: string } | undefined;
+      .prepare('SELECT term, term_label FROM results WHERE student_id = ? AND published = 1 ORDER BY term DESC LIMIT 1')
+      .get(studentId) as { term: string; term_label: string | null } | undefined;
     if (!latest) return null;
     const rows = db
       .prepare('SELECT subject, score, grade FROM results WHERE student_id = ? AND term = ? AND published = 1 ORDER BY subject')
@@ -31,20 +31,20 @@ export function recordText(db: DB, studentId: number, type: RecordType, now: Dat
       const grade = r.grade ? (score ? ` (${r.grade})` : r.grade) : '';
       return `• ${r.subject}: ${score}${grade}`;
     });
-    return clip(`*Results, ${termLabel(latest.term)}*\n${lines.join('\n')}`);
+    return clip(`*Results, ${latest.term_label ?? termLabel(latest.term)}*\n${lines.join('\n')}`);
   }
   if (type === 'fees') {
     const row = db
       .prepare(
-        `SELECT term, currency, amount_billed_cents AS billed, amount_paid_cents AS paid FROM fees
+        `SELECT term, term_label, currency, amount_billed_cents AS billed, amount_paid_cents AS paid, balance_cents AS balance FROM fees
           WHERE student_id = ? AND published = 1 ORDER BY term DESC LIMIT 1`,
       )
-      .get(studentId) as { term: string; currency: string; billed: number; paid: number } | undefined;
+      .get(studentId) as { term: string; term_label: string | null; currency: string; billed: number; paid: number; balance: number | null } | undefined;
     if (!row) return null;
-    const balance = row.billed - row.paid;
+    const balance = row.balance ?? row.billed - row.paid; // ESMS works out credits etc.
     const status =
       balance > 0 ? `*Balance due: ${money(balance, row.currency)}*` : balance < 0 ? `In credit: ${money(-balance, row.currency)}` : '*Fully paid* ✅';
-    return `*Fees, ${termLabel(row.term)}*\n• Billed: ${money(row.billed, row.currency)}\n• Paid: ${money(row.paid, row.currency)}\n${status}`;
+    return `*Fees, ${row.term_label ?? termLabel(row.term)}*\n• Billed: ${money(row.billed, row.currency)}\n• Paid: ${money(row.paid, row.currency)}\n${status}`;
   }
   const since = new Date(now.getTime() - ATTENDANCE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const rows = db

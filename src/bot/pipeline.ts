@@ -106,7 +106,11 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
     }
 
     // Student services first (verification, consent, records); otherwise the normal bot.
-    const result = deps.students?.handle({ db, message, session, content, now }) ?? route({ message, session, content });
+    const studentInput = { db, message, session, content, now };
+    let result = deps.students?.handle(studentInput) ?? route({ message, session, content });
+    // The normal bot recognised a request for a child's records ("results", "my son's report"):
+    // with student services on, that starts the verified flow instead of "coming soon".
+    if (deps.students && result.trace.outcome === 'search:students') result = deps.students.startRecords(studentInput);
 
     const replies = result.replies.map((reply) => {
       const problems = validateOutgoing(reply);

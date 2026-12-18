@@ -11,6 +11,7 @@ import {
   type Child, type Guardian, type RecordType,
 } from './access.js';
 import { recordText } from './records.js';
+import { emitGuardianFeedback } from '../esms/feedback.js';
 import { checkCode, hasActiveCode, isVerificationCurrent, normaliseCode } from './verification.js';
 
 /**
@@ -59,6 +60,11 @@ export class StudentServices {
   handle(input: Omit<StudentInput, 'secret'>): RouteOutput | null {
     return new Turn({ ...input, secret: this.secret }).run();
   }
+
+  /** Called when the normal bot recognised a record request it can't answer from FAQs. */
+  startRecords(input: Omit<StudentInput, 'secret'>): RouteOutput {
+    return new Turn({ ...input, secret: this.secret }).startFor(input.message.type === 'text' ? normalizeText(input.message.text ?? '') : '');
+  }
 }
 
 class Turn {
@@ -81,6 +87,12 @@ class Turn {
     if (!typed || GREETINGS.has(typed) || MENU.has(typed) || HELP.has(typed) || CONTACT.has(typed)) return null;
 
     if (WITHDRAW.test(typed)) return this.withdraw();
+
+    // The parent typed the office's code straight away: accept it if THIS number has a code waiting.
+    if (this.stu?.step !== 'code' && normaliseCode(raw)) {
+      const g = this.guardian();
+      if (g && hasActiveCode(this.i.db, g.id, this.i.now)) return this.code(normaliseCode(raw)!);
+    }
 
     switch (this.stu?.step) {
       case 'code': {
@@ -113,6 +125,10 @@ class Turn {
 
   // ───────── steps ─────────
 
+  startFor(typed: string): RouteOutput {
+    return this.start(recordTypeFrom(typed));
+  }
+
   private start(want: RecordType | undefined): RouteOutput {
     const g = this.guardian();
     if (!g) return this.unregistered();
@@ -143,6 +159,7 @@ class Turn {
     switch (check.result) {
       case 'ok': {
         const days = getIntSetting(this.i.db, 'verification_valid_days', 90, 1, 3650);
+        emitGuardianFeedback(this.i.db, g.id, 'guardian.verified', { at: this.i.now.toISOString(), valid_until: new Date(this.i.now.getTime() + days * 86_400_000).toISOString() }, this.i.now);
         this.replies.push(text(this.msg(), `Thank you, you're verified for ${days} days. ✅`));
         return this.next({ step: 'record', ...(this.stu?.want ? { want: this.stu.want } : {}) });
       }
@@ -164,6 +181,7 @@ class Turn {
     if (!g) return this.unregistered();
     if (!yes) return this.say('OK, no records will be shown. You can ask again any time.', undefined, 'students:consent-declined');
     recordConsent(this.i.db, g.id, 'granted', this.i.now);
+    emitGuardianFeedback(this.i.db, g.id, 'consent.changed', { scope: 'student_services', status: 'granted', at: this.i.now.toISOString() }, this.i.now);
     logAccess(this.i.db, { guardianId: g.id, type: 'consent', outcome: 'consent_granted' }, this.i.now);
     return this.next({ step: 'record', ...(this.stu?.want ? { want: this.stu.want } : {}), ...(this.stu?.childId ? { childId: this.stu.childId } : {}) });
   }
@@ -172,6 +190,7 @@ class Turn {
     const g = this.guardian();
     if (g && hasConsent(this.i.db, g.id)) {
       recordConsent(this.i.db, g.id, 'withdrawn', this.i.now);
+      emitGuardianFeedback(this.i.db, g.id, 'consent.changed', { scope: 'student_services', status: 'withdrawn', at: this.i.now.toISOString() }, this.i.now);
       logAccess(this.i.db, { guardianId: g.id, type: 'consent', outcome: 'consent_withdrawn' }, this.i.now);
     }
     return this.say(

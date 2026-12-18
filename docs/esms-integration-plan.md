@@ -212,7 +212,7 @@ Each stage needs its own approval. Stage B is in a different project.
 
 | Stage | Where | What |
 |---|---|---|
-| **A. Receiving side** | EDUBOT | Migration 007 (external refs, source, notification preferences, send queue). Signed endpoints: sync guardians, learners and links; upsert and remove released records; issue code; nightly full sync. CLI refuses ESMS-owned rows. Tests with synthetic data. |
+| **A. Receiving side** (built, `src/esms/`, off by default) | EDUBOT | Migration 007 (external refs, source, notification preferences, send queue). Signed endpoints: sync guardians, learners and links; upsert and remove released records; issue code; nightly full sync. CLI refuses ESMS-owned rows. Tests with synthetic data. |
 | **B. Sending side** | ESMS (separate session in that project) | Phone format and WhatsApp consent fields. Per-record permissions on `student_guardians`. "Release to parents" for results (and fees if Q1 says so). Outbox and pusher with retries. "Issue WhatsApp code" button. EDUBOT URL and secret settings. Its own tests. |
 | **P. Durable storage** | EDUBOT | Only if Q5 = PostgreSQL: async data layer with the same transaction guarantees, Postgres migrations, tests against both databases, backups and restore test. Before Stage C and before any real data. |
 | **C. Notifications (Phase 5)** | EDUBOT + Meta | Template texts drafted for school approval. **You** submit them in Meta Business Manager. Send queue, quiet hours, STOP/START, preferences. |

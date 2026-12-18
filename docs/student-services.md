@@ -23,6 +23,15 @@ permission for that child and that record type, record published. Removing acces
 the parent's next message. A WhatsApp number that isn't registered always gets the same short
 message, which says nothing about any learner.
 
+## When the school system (ESMS) is connected
+
+With `ESMS_INTEGRATION_ENABLED=true`, guardians, learners, permissions and released records come
+from ESMS ([esms-contract.md](esms-contract.md)). Staff manage them there, and click **"Issue WhatsApp
+code"** in ESMS. The staff command below refuses to change ESMS-owned records, apart from an
+emergency revoke, which must also be made in ESMS.
+
+Parents may type the office's code straight away; they don't have to ask for records first.
+
 ## Staff command
 
 Until the Phase 4 dashboard, staff use a command on the PC. Every change is written to the audit
