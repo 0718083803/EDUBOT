@@ -7,8 +7,8 @@ import { MIGRATIONS_DIR, runMigrations } from '../src/db/migrate.js';
 import { purgeExpiredData } from '../src/db/retention.js';
 
 const EXPECTED_TABLES = [
-  'admin_roles', 'admin_users', 'attendance', 'audit_log', 'broadcast_recipients', 'broadcasts',
-  'consent_records', 'esms_feedback', 'esms_requests', 'esms_snapshot_parts', 'esms_snapshots', 'esms_sync_state', 'faq_categories', 'faqs', 'fees', 'guardian_permissions', 'guardian_verifications', 'guardians',
+  'access_holds', 'admin_roles', 'admin_users', 'attendance', 'audit_log', 'broadcast_recipients', 'broadcasts',
+  'consent_records', 'esms_feedback', 'esms_meta', 'esms_requests', 'esms_snapshot_parts', 'esms_snapshots', 'esms_sync_state', 'faq_categories', 'faqs', 'fees', 'guardian_permissions', 'guardian_verifications', 'guardians',
   'message_log', 'message_templates', 'record_access_log', 'results', 'schema_migrations', 'sessions', 'sqlite_sequence', 'students',
   'system_settings', 'teaching_suggestions', 'unanswered_questions', 'webhook_events',
 ];
@@ -43,7 +43,7 @@ describe('migrations', () => {
 
   it('applies all migrations on a fresh database and creates every table', () => {
     const result = runMigrations(db);
-    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql', '006_student_services.sql', '007_esms_integration.sql']);
+    expect(result.applied).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql', '006_student_services.sql', '007_esms_integration.sql', '008_holds_and_epoch.sql']);
     const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
       .map((t) => t.name);
     expect(tables).toEqual(EXPECTED_TABLES);
@@ -53,8 +53,8 @@ describe('migrations', () => {
     runMigrations(db);
     const second = runMigrations(db);
     expect(second.applied).toEqual([]);
-    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql', '006_student_services.sql', '007_esms_integration.sql']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 7 });
+    expect(second.skipped).toEqual(['001_initial.sql', '002_faq_structure.sql', '003_linked_provider.sql', '004_unanswered_questions.sql', '005_teaching_suggestions.sql', '006_student_services.sql', '007_esms_integration.sql', '008_holds_and_epoch.sql']);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 8 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM admin_roles').get()).toEqual({ n: 3 });
   });
 

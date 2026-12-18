@@ -223,3 +223,5 @@ See [student-services.md](student-services.md).
 - `snapshot.ts`: nightly full list of links. Missing links are switched off, and events newer than the snapshot win.
 - `feedback.ts`: what ESMS polls (verification, consent changes).
 - Phase 3's `canView()` stays the only access decision. ESMS only supplies the data.
+- **Holds** (`access_holds`, Stage A.1): staff emergency stops that `canView()` and the child list
+  respect. Sync never touches them. `esms_meta.data_epoch` identifies this database for ESMS's recovery rule.

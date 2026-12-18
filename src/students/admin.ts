@@ -1,6 +1,7 @@
 import type { DB } from '../db/index.js';
 import { phoneSchema } from '../phone.js';
 import { issueCode } from './verification.js';
+import { emitGuardianFeedback } from '../esms/feedback.js';
 
 /**
  * Staff actions for student services (approved plan D13). Used by `npm run guardians`, the
@@ -99,8 +100,56 @@ export function issueGuardianCode(db: DB, secret: string, a: { guardianId: numbe
   return code;
 }
 
-/** Removes a guardian's access to one learner, or (no studentId) all access and pending codes. */
-export function revokeGuardian(db: DB, a: { guardianId: number; studentId?: number; by: string }, now = new Date()): void {
+const learnerRef = (db: DB, studentId: number | undefined) =>
+  studentId === undefined ? null : ((db.prepare('SELECT external_ref FROM students WHERE id = ?').get(studentId) as { external_ref: string | null } | undefined)?.external_ref ?? null);
+
+/**
+ * Emergency hold (audit A1): blocks a guardian (or one learner link) at once. Updates and nightly
+ * snapshots from ESMS can't lift it; only staff can, with unholdAccess. ESMS is told (feedback).
+ */
+export function holdAccess(db: DB, a: { guardianId: number; studentId?: number; by: string }, now = new Date()): void {
+  const by = requireBy(a.by);
+  const nowIso = now.toISOString();
+  db.transaction(() => {
+    const exists = db
+      .prepare('SELECT 1 FROM access_holds WHERE guardian_id = ? AND student_id IS ? AND released_at IS NULL')
+      .get(a.guardianId, a.studentId ?? null);
+    if (exists) return;
+    db.prepare('INSERT INTO access_holds (guardian_id, student_id, held_by, held_at) VALUES (?, ?, ?, ?)').run(a.guardianId, a.studentId ?? null, by.slice(0, 60), nowIso);
+    if (a.studentId === undefined) {
+      db.prepare('UPDATE guardian_verifications SET revoked_at = ?, updated_at = ? WHERE guardian_id = ? AND verified_at IS NULL AND revoked_at IS NULL').run(nowIso, nowIso, a.guardianId);
+    }
+    audit(db, by, a.studentId === undefined ? 'guardian.hold' : 'permission.hold', 'guardian', a.guardianId, now);
+    emitGuardianFeedback(db, a.guardianId, 'guardian.held', { learner_ref: learnerRef(db, a.studentId), held: true, at: nowIso }, now);
+  })();
+}
+
+/** Lifts a hold. Returns false when there was none. */
+export function unholdAccess(db: DB, a: { guardianId: number; studentId?: number; by: string }, now = new Date()): boolean {
+  const by = requireBy(a.by);
+  const nowIso = now.toISOString();
+  return db.transaction(() => {
+    const r = db
+      .prepare('UPDATE access_holds SET released_by = ?, released_at = ? WHERE guardian_id = ? AND student_id IS ? AND released_at IS NULL')
+      .run(by.slice(0, 60), nowIso, a.guardianId, a.studentId ?? null);
+    if (r.changes === 0) return false;
+    audit(db, by, a.studentId === undefined ? 'guardian.unhold' : 'permission.unhold', 'guardian', a.guardianId, now);
+    emitGuardianFeedback(db, a.guardianId, 'guardian.held', { learner_ref: learnerRef(db, a.studentId), held: false, at: nowIso }, now);
+    return true;
+  })();
+}
+
+/**
+ * Removes a guardian's access to one learner, or (no studentId) all access and pending codes.
+ * For records that come from ESMS this places a HOLD instead, because ESMS would otherwise
+ * restore the access at its next update. Returns which one happened.
+ */
+export function revokeGuardian(db: DB, a: { guardianId: number; studentId?: number; by: string }, now = new Date()): 'revoked' | 'held' {
+  const source = (db.prepare('SELECT source FROM guardians WHERE id = ?').get(a.guardianId) as { source: string } | undefined)?.source;
+  if (source === 'esms') {
+    holdAccess(db, a, now);
+    return 'held';
+  }
   const by = requireBy(a.by);
   const nowIso = now.toISOString();
   db.transaction(() => {
@@ -114,6 +163,7 @@ export function revokeGuardian(db: DB, a: { guardianId: number; studentId?: numb
     db.prepare('UPDATE guardian_verifications SET revoked_at = ?, updated_at = ? WHERE guardian_id = ? AND revoked_at IS NULL AND verified_at IS NULL').run(nowIso, nowIso, a.guardianId);
     audit(db, by, 'guardian.revoke', 'guardian', a.guardianId, now);
   })();
+  return 'revoked';
 }
 
 /** Lets a revoked or suspended guardian back in (they must verify again with a new code). */

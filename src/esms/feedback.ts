@@ -7,21 +7,14 @@ import type { DB } from '../db/index.js';
 export const FEEDBACK_RETENTION_DAYS = 30;
 export const FEEDBACK_PAGE = 200;
 
-export type FeedbackType = 'consent.changed' | 'guardian.verified' | 'sync.problem';
+export type FeedbackType = 'consent.changed' | 'guardian.verified' | 'guardian.held';
 
-export function emitGuardianFeedback(db: DB, guardianId: number, type: 'consent.changed' | 'guardian.verified', data: Record<string, unknown>, now: Date): void {
+export function emitGuardianFeedback(db: DB, guardianId: number, type: FeedbackType, data: Record<string, unknown>, now: Date): void {
   const row = db.prepare("SELECT external_ref FROM guardians WHERE id = ? AND source = 'esms'").get(guardianId) as { external_ref: string | null } | undefined;
   if (!row?.external_ref) return;
   db.prepare('INSERT INTO esms_feedback (type, data_json, created_at) VALUES (?, ?, ?)').run(
     type,
     JSON.stringify({ guardian_ref: row.external_ref, ...data }),
-    now.toISOString(),
-  );
-}
-
-export function emitSyncProblem(db: DB, subjectRef: string, reason: 'unknown_reference' | 'invalid_event' | 'real_data_not_permitted', now: Date): void {
-  db.prepare("INSERT INTO esms_feedback (type, data_json, created_at) VALUES ('sync.problem', ?, ?)").run(
-    JSON.stringify({ subject_ref: subjectRef.slice(0, 80), reason }),
     now.toISOString(),
   );
 }

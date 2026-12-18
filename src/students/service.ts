@@ -7,7 +7,7 @@ import type { DB } from '../db/index.js';
 import { getIntSetting } from '../db/settings.js';
 import type { IncomingMessage, OutgoingMessage } from '../whatsapp/types.js';
 import {
-  canView, childrenOf, findGuardian, hasConsent, logAccess, recordConsent,
+  canView, childrenOf, findGuardian, hasConsent, isGuardianHeld, logAccess, recordConsent,
   type Child, type Guardian, type RecordType,
 } from './access.js';
 import { recordText } from './records.js';
@@ -273,7 +273,7 @@ class Turn {
 
   private guardian(): Guardian | null {
     const g = findGuardian(this.i.db, this.i.message.from);
-    return g && g.status !== 'suspended' && g.status !== 'revoked' ? g : null;
+    return g && g.status !== 'suspended' && g.status !== 'revoked' && !isGuardianHeld(this.i.db, g.id) ? g : null;
   }
 
   private unregistered(): RouteOutput {

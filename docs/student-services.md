@@ -27,8 +27,12 @@ message, which says nothing about any learner.
 
 With `ESMS_INTEGRATION_ENABLED=true`, guardians, learners, permissions and released records come
 from ESMS ([esms-contract.md](esms-contract.md)). Staff manage them there, and click **"Issue WhatsApp
-code"** in ESMS. The staff command below refuses to change ESMS-owned records, apart from an
-emergency revoke, which must also be made in ESMS.
+code"** in ESMS. The staff command below refuses to change ESMS-owned records.
+
+**Emergency stop:** `npm run guardians -- hold --phone … [--adm …] --by "…"` blocks a parent (or one
+child for that parent) at once. Nothing coming from ESMS lifts it; only `unhold` does. ESMS is told,
+and shows "On hold in EDUBOT". For ESMS records, `revoke` places a hold. Make the lasting change in
+ESMS too, then lift the hold if it's still needed.
 
 Parents may type the office's code straight away; they don't have to ask for records first.
 
@@ -46,6 +50,8 @@ npm run guardians -- code --phone +263771234567 --by "Mrs Dube"
 npm run guardians -- revoke --phone +263771234567 --adm EV1234 --by "Mrs Dube"   # one child
 npm run guardians -- revoke --phone +263771234567 --by "Mrs Dube"                # everything
 npm run guardians -- restore --phone +263771234567 --by "Mrs Dube"
+npm run guardians -- hold   --phone +263771234567 [--adm EV1234] --by "Mrs Dube"    # emergency stop
+npm run guardians -- unhold --phone +263771234567 [--adm EV1234] --by "Mrs Dube"
 ```
 
 The code is shown **once**. It is stored only as a keyed hash and can't be shown again.

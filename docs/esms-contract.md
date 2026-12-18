@@ -1,10 +1,28 @@
 # ESMS → EDUBOT integration contract (Stage 0)
 
-**Status: v1.1. v1 approved 2026-12-18. The v1.1 clarifications below were found while building
+**Status: v1.2. v1 approved 2026-12-18; v1.2 approved with Stage A.1 ("just do stages A.1 and B").
+v1.2 changes are listed first; v1.1 below.**
+
+### v1.2 changes (from the Stage A audit, docs/stage-a-audit.md)
+1. **`GET /status` returns `data_epoch`** (32 lowercase hex characters, created once with EDUBOT's
+   database). **Recovery rule:** ESMS stores it. If it changes, or `last_sequence` is lower than
+   ESMS's highest delivered sequence, EDUBOT has lost its data. ESMS then queues a **full re-send** of
+   everything currently shareable as new events (guardians with confirmed numbers, learners,
+   links, current releases and fee summaries), and tells staff "EDUBOT was reset: parents must verify again" (§10).
+2. **Emergency hold:** school staff can place a hold in EDUBOT on a guardian or on one guardian–learner
+   link. **No ESMS event or snapshot lifts it**; only staff in EDUBOT can. While a guardian hold is on,
+   code requests get `409 not_eligible`. EDUBOT reports holds placed and lifted as the new feedback
+   type `guardian.held` (§9). This replaces v1.1 #9.
+3. **Feedback type `sync.problem` removed.** ESMS learns about problems from the immediate response (§6).
+4. **`+999` numbers are refused** in `phone_e164` (never real; EDUBOT uses them internally).
+5. **Too many failed signatures from one address** (more than 20 a minute) get `429`. A correctly
+   signed request is never refused because of this.
+
+**Earlier status line:** v1.1. The v1.1 clarifications below were found while building
 Stage A and need confirming at the Stage A review.** This document and [esms-openapi.yaml](esms-openapi.yaml)
 are the contract. EDUBOT's side is built (Stage A, `src/esms/`).
 
-### v1.1 clarifications (from building Stage A)
+### v1.1 clarifications (from building Stage A; #9 replaced by v1.2 #2)
 1. **`billed_minor` and `paid_minor` can't be negative** (0 to 100,000,000); only `balance_minor` can.
 2. **Events within one batch must have increasing `sequence`**, otherwise `422` with problem `sequence_not_increasing`.
 3. **One WhatsApp number = one guardian.** A `guardian.upsert` with a number another guardian
@@ -225,16 +243,18 @@ It returns up to 200 items after the cursor, oldest first, kept for 30 days:
 |---|---|---|
 | `consent.changed` | `guardian_ref`, `scope` (`student_services` \| `notifications`), `status` (`granted` \| `withdrawn`), `at` | Record it, so ESMS and EDUBOT agree (plan reconciliation D7) |
 | `guardian.verified` | `guardian_ref`, `at`, `valid_until` | Show "WhatsApp verified until …" on the guardian |
-| `sync.problem` | `subject_ref`, `reason` (e.g. `unknown_reference`) | Show under "needs attention" |
+| `guardian.held` | `guardian_ref`, `learner_ref` (string, or `null` for the whole guardian), `held` (`true` placed / `false` lifted), `at` | Record it append-only; show "On hold in EDUBOT" on the guardian or link. Don't offer "Issue WhatsApp code" while a guardian hold is on |
 | `notification.failed` | *(Stage C; its fields are defined in Stage C's contract revision)* | |
 
 ESMS stores the returned `next_cursor` and sends it next time.
 
 ## 10. Status (`GET /status`)
 
-Returns `{ "enabled": true, "real_data_allowed": false, "last_sequence": 1041, "last_snapshot":
-{ "id", "completed_at", "switched_off" }, "server_time": "…" }`. ESMS shows this on its integration
-settings screen and uses `server_time` to warn when the PC clock is off.
+Returns `{ "enabled": true, "real_data_allowed": false, "data_epoch": "3f2a…(32 hex)", "last_sequence": 1041,
+"last_snapshot": { "id", "completed_at", "complete", "switched_off" }, "server_time": "…" }`. ESMS shows
+this on its integration settings screen, uses `server_time` to warn when the PC clock is off, and
+uses `data_epoch` with `last_sequence` for the recovery rule (v1.2 #1). ESMS checks status at start-up,
+before each nightly snapshot, and whenever a batch gets `422 unknown_reference`.
 
 ## 11. Errors
 
@@ -265,7 +285,7 @@ indexes, field paths and references.
 | Field | Rule |
 |---|---|
 | `*_ref` | `^g:[1-9]\d{0,9}$` (and `s:`, `c:`, `t:`, `u:`); `p:` is `^p:[A-Za-z0-9 _-]{1,40}$` |
-| `phone_e164` | `^\+[1-9]\d{7,14}$` (ESMS normalises local `07…` numbers to `+2637…` before sending) |
+| `phone_e164` | `^\+(?!999)[1-9]\d{7,14}$` (ESMS normalises local `07…` numbers to `+2637…` before sending) |
 | `first_name`, `class_name`, `subject`, `label` | Trimmed, 1–40 characters, no control characters |
 | `sort_key` | `^\d{4}-[0-9A-Za-z]{1,10}$` (used to choose the "latest" term or period) |
 | `percentage` | 0–100, at most 1 decimal place |

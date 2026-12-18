@@ -34,7 +34,8 @@ export const eventSchema = z.discriminatedUnion('type', [
     'guardian.upsert',
     z.strictObject({
       guardian_ref: guardianRef,
-      phone_e164: z.string().regex(/^\+[1-9]\d{7,14}$/),
+      // +999 is never a real number (EDUBOT uses it for removed guardians; audit A5).
+      phone_e164: z.string().regex(/^\+(?!999)[1-9]\d{7,14}$/),
       status: z.enum(['active', 'suspended', 'revoked']),
       contact_consent: z.strictObject({
         status: z.enum(['granted', 'withdrawn', 'none']),

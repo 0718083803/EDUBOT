@@ -3,8 +3,9 @@ import type { Logger } from 'pino';
 import type { AppConfig } from '../config.js';
 import type { DB } from '../db/index.js';
 import { issueCode } from '../students/verification.js';
+import { isGuardianHeld } from '../students/access.js';
 import { applyEvents, GLOBAL_SUBJECT, lastSequence } from './apply.js';
-import { KeyRateLimiter, sha256hex, verifySignedRequest } from './auth.js';
+import { FailureLimiter, KeyRateLimiter, sha256hex, verifySignedRequest } from './auth.js';
 import { EsmsError } from './errors.js';
 import { readFeedback } from './feedback.js';
 import { lookup, remember } from './idempotency.js';
@@ -34,6 +35,7 @@ export function esmsRouter(deps: EsmsRouterDeps): Router {
   const { db, config, logger } = deps;
   const now = () => (deps.clock ?? (() => new Date()))();
   const limiter = new KeyRateLimiter(60);
+  const failures = new FailureLimiter(20);
   const router = Router();
   router.use(ESMS_BASE, express.raw({ type: () => true, limit: '256kb' }));
 
@@ -46,14 +48,26 @@ export function esmsRouter(deps: EsmsRouterDeps): Router {
       const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
       const at = now();
       const header = (n: string) => (typeof req.headers[n] === 'string' ? (req.headers[n] as string) : undefined);
-      const { keyId, idempotencyKey } = verifySignedRequest(
+      const address = req.ip ?? 'unknown';
+      let verified: ReturnType<typeof verifySignedRequest>;
+      try {
+        verified = verifySignedRequest(
         config.ESMS_KEYS,
-        { keyId: header('x-esms-key-id'), timestamp: header('x-esms-timestamp'), idempotencyKey: header('idempotency-key'), signature: header('x-esms-signature') },
-        req.method,
-        req.originalUrl,
-        body,
-        at,
-      );
+          { keyId: header('x-esms-key-id'), timestamp: header('x-esms-timestamp'), idempotencyKey: header('idempotency-key'), signature: header('x-esms-signature') },
+          req.method,
+          req.originalUrl,
+          body,
+          at,
+        );
+      } catch (err) {
+        // Too many failed signatures from one address: answer 429 and stop logging each one.
+        if (err instanceof EsmsError && err.status === 401 && failures.record(address, at.getTime())) {
+          res.status(429).setHeader('Retry-After', '60').json(new EsmsError(429, 'rate_limited', 'Too many requests.').body());
+          return;
+        }
+        throw err;
+      }
+      const { keyId, idempotencyKey } = verified;
       const wait = limiter.check(keyId, at.getTime());
       if (wait) {
         res.setHeader('Retry-After', String(wait));
@@ -135,6 +149,7 @@ export function esmsRouter(deps: EsmsRouterDeps): Router {
         const g = db.prepare("SELECT id, status FROM guardians WHERE external_ref = ? AND source = 'esms'").get(ref.data) as { id: number; status: string } | undefined;
         if (!g) throw new EsmsError(409, 'not_eligible', 'No such guardian has been received from ESMS.');
         if (g.status === 'suspended' || g.status === 'revoked') throw new EsmsError(409, 'not_eligible', `The guardian is ${g.status}.`);
+        if (isGuardianHeld(db, g.id)) throw new EsmsError(409, 'not_eligible', 'The guardian is on hold in EDUBOT; school staff must lift the hold first.');
         const linked = db
           .prepare(
             `SELECT 1 FROM guardian_permissions p JOIN students s ON s.id = p.student_id
@@ -182,7 +197,15 @@ export function esmsRouter(deps: EsmsRouterDeps): Router {
           : done
             ? { id: done.snapshot_id, completed_at: done.completed_at, complete: true, switched_off: done.switched_off }
             : null;
-      res.json({ enabled: true, real_data_allowed: realDataAllowed(config), last_sequence: lastSequence(db, GLOBAL_SUBJECT), server_time: at.toISOString(), last_snapshot: last });
+      const epoch = (db.prepare("SELECT value FROM esms_meta WHERE key = 'data_epoch'").get() as { value: string }).value;
+      res.json({
+        enabled: true,
+        real_data_allowed: realDataAllowed(config),
+        data_epoch: epoch,
+        last_sequence: lastSequence(db, GLOBAL_SUBJECT),
+        server_time: at.toISOString(),
+        last_snapshot: last,
+      });
     }),
   );
 

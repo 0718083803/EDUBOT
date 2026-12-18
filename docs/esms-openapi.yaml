@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EDUBOT ESMS integration API
-  version: 1.1.0
+  version: 1.2.0
   summary: Outbound-only API that the EduVest School Management System (ESMS) calls on EDUBOT.
   description: |
     Stage 0 contract (DRAFT, awaiting approval). The prose rules in docs/esms-contract.md are part of
@@ -123,7 +123,7 @@ paths:
   /feedback:
     get:
       operationId: getFeedback
-      summary: Changes EDUBOT knows that ESMS must record (consent, verification, sync problems).
+      summary: Changes EDUBOT knows that ESMS must record (consent, verification, holds).
       parameters:
         - name: after
           in: query
@@ -169,10 +169,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [enabled, real_data_allowed, last_sequence, server_time]
+                required: [enabled, real_data_allowed, data_epoch, last_sequence, server_time]
                 properties:
                   enabled: { type: boolean }
                   real_data_allowed: { type: boolean }
+                  data_epoch:
+                    type: string
+                    pattern: '^[0-9a-f]{32}$'
+                    description: Created once with EDUBOT's database. A change means EDUBOT lost its data; ESMS re-sends everything.
                   last_sequence: { type: integer, minimum: 0 }
                   server_time: { $ref: '#/components/schemas/Timestamp' }
                   last_snapshot:
@@ -346,7 +350,7 @@ components:
               required: [guardian_ref, phone_e164, status, contact_consent, is_demo]
               properties:
                 guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
-                phone_e164: { type: string, pattern: '^\+[1-9]\d{7,14}$' }
+                phone_e164: { type: string, pattern: '^\+(?!999)[1-9]\d{7,14}$' }
                 status: { type: string, enum: [active, suspended, revoked] }
                 is_demo: { type: boolean }
                 contact_consent:
@@ -588,7 +592,7 @@ components:
       required: [cursor, type, data]
       properties:
         cursor: { type: integer, minimum: 1 }
-        type: { type: string, enum: [consent.changed, guardian.verified, sync.problem] }
+        type: { type: string, enum: [consent.changed, guardian.verified, guardian.held] }
         data:
           oneOf:
             - type: object
@@ -608,10 +612,15 @@ components:
                 valid_until: { $ref: '#/components/schemas/Timestamp' }
             - type: object
               additionalProperties: false
-              required: [subject_ref, reason]
+              required: [guardian_ref, learner_ref, held, at]
               properties:
-                subject_ref: { type: string, maxLength: 80 }
-                reason: { type: string, enum: [unknown_reference, invalid_event, real_data_not_permitted] }
+                guardian_ref: { $ref: '#/components/schemas/GuardianRef' }
+                learner_ref:
+                  oneOf:
+                    - { $ref: '#/components/schemas/LearnerRef' }
+                    - { type: 'null' }
+                held: { type: boolean }
+                at: { $ref: '#/components/schemas/Timestamp' }
 
     Error:
       type: object

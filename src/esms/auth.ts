@@ -68,3 +68,22 @@ export class KeyRateLimiter {
     return 0;
   }
 }
+
+/**
+ * Counts failed signatures per address (audit A4). Over the limit, failures get 429 and are not
+ * logged one by one. A correctly signed request is never refused because of it, so a flood of
+ * bad requests through a shared proxy address can't lock ESMS out.
+ */
+export class FailureLimiter {
+  private readonly hits = new Map<string, number[]>();
+  constructor(private readonly perMinute = 20, private readonly maxAddresses = 10_000) {}
+
+  /** Records a failure; true when this address is now over the limit. */
+  record(address: string, nowMs: number): boolean {
+    const recent = (this.hits.get(address) ?? []).filter((t) => nowMs - t < 60_000);
+    recent.push(nowMs);
+    if (!this.hits.has(address) && this.hits.size >= this.maxAddresses) this.hits.clear();
+    this.hits.set(address, recent);
+    return recent.length > this.perMinute;
+  }
+}

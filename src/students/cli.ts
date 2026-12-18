@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import {
-  addGuardian, addStudent, findGuardianId, findStudentId, issueGuardianCode, linkGuardian, listGuardians,
-  restoreGuardian, revokeGuardian, type Relationship,
+  addGuardian, addStudent, findGuardianId, findStudentId, holdAccess, issueGuardianCode, linkGuardian, listGuardians,
+  restoreGuardian, revokeGuardian, unholdAccess, type Relationship,
 } from './admin.js';
 
 /**
@@ -16,7 +16,9 @@ const HELP = `Student services: staff commands (Phase 3)
   npm run guardians -- add-student  --adm EV1234 --name "Tariro Moyo" --class "Form 2B" --by "Your name"
   npm run guardians -- link   --phone +263771234567 --adm EV1234 [--results] [--fees] [--attendance] [--relationship mother] --by "Your name"
   npm run guardians -- code   --phone +263771234567 --by "Your name"      (new 6-digit code, shown once)
-  npm run guardians -- revoke --phone +263771234567 [--adm EV1234] --by "Your name"
+  npm run guardians -- revoke --phone +263771234567 [--adm EV1234] --by "Your name"   (records from ESMS: places a hold)
+  npm run guardians -- hold   --phone +263771234567 [--adm EV1234] --by "Your name"   (emergency stop; ESMS can't lift it)
+  npm run guardians -- unhold --phone +263771234567 [--adm EV1234] --by "Your name"
   npm run guardians -- restore --phone +263771234567 --by "Your name"
 
 Only give a code to the registered parent, in person, on paper or by a phone call you made.`;
@@ -87,8 +89,20 @@ try {
     }
     case 'revoke': {
       const guardianId = findGuardianId(db, need(values.phone, 'phone'));
-      revokeGuardian(db, { guardianId, ...(values.adm ? { studentId: findStudentId(db, values.adm) } : {}), by });
-      console.log(values.adm ? 'Access to that learner removed.' : 'All access removed for this guardian.');
+      const done = revokeGuardian(db, { guardianId, ...(values.adm ? { studentId: findStudentId(db, values.adm) } : {}), by });
+      if (done === 'held') console.log('This record comes from ESMS, so a HOLD was placed (ESMS can\'t lift it). Also change it in ESMS, then run "unhold" if needed.');
+      else console.log(values.adm ? 'Access to that learner removed.' : 'All access removed for this guardian.');
+      break;
+    }
+    case 'hold':
+    case 'unhold': {
+      const target = { guardianId: findGuardianId(db, need(values.phone, 'phone')), ...(values.adm ? { studentId: findStudentId(db, values.adm) } : {}), by };
+      if (command === 'hold') {
+        holdAccess(db, target);
+        console.log(values.adm ? 'Hold placed on that learner for this guardian.' : 'Hold placed: this guardian sees nothing until it is lifted.');
+      } else {
+        console.log(unholdAccess(db, target) ? 'Hold lifted.' : 'There was no hold to lift.');
+      }
       break;
     }
     case 'restore':

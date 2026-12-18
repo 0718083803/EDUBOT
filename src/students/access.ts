@@ -31,6 +31,14 @@ export interface Child {
   attendance: boolean;
 }
 
+/** A hold placed by school staff (emergency). Sync from ESMS never lifts it. */
+const NOT_HELD = `NOT EXISTS (SELECT 1 FROM access_holds h WHERE h.guardian_id = p.guardian_id
+  AND (h.student_id IS NULL OR h.student_id = p.student_id) AND h.released_at IS NULL)`;
+
+export function isGuardianHeld(db: DB, guardianId: number): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM access_holds WHERE guardian_id = ? AND student_id IS NULL AND released_at IS NULL').get(guardianId));
+}
+
 export function findGuardian(db: DB, phone: string): Guardian | null {
   return (db.prepare('SELECT id, status FROM guardians WHERE phone = ?').get(phone) as Guardian | undefined) ?? null;
 }
@@ -57,7 +65,7 @@ export function childrenOf(db: DB, guardianId: number): Child[] {
       `SELECT s.id AS studentId, s.full_name AS fullName, s.class_name AS className,
               p.can_view_results AS results, p.can_view_fees AS fees, p.can_view_attendance AS attendance
          FROM guardian_permissions p JOIN students s ON s.id = p.student_id
-        WHERE p.guardian_id = ? AND p.active = 1 AND p.revoked_at IS NULL AND s.status = 'active'
+        WHERE p.guardian_id = ? AND p.active = 1 AND p.revoked_at IS NULL AND s.status = 'active' AND ${NOT_HELD}
         ORDER BY s.full_name`,
     )
     .all(guardianId) as Array<{ studentId: number; fullName: string; className: string; results: number; fees: number; attendance: number }>;
@@ -77,14 +85,14 @@ export type AccessDecision =
 
 export function canView(db: DB, phone: string, studentId: number, type: RecordType, now: Date): AccessDecision {
   const g = findGuardian(db, phone);
-  if (!g || g.status === 'suspended' || g.status === 'revoked') return { ok: false, reason: 'unregistered', guardianId: g?.id ?? null };
+  if (!g || g.status === 'suspended' || g.status === 'revoked' || isGuardianHeld(db, g.id)) return { ok: false, reason: 'unregistered', guardianId: g?.id ?? null };
   if (g.status !== 'verified' || !isVerificationCurrent(db, g.id, now)) return { ok: false, reason: 'not_verified', guardianId: g.id };
   if (!hasConsent(db, g.id)) return { ok: false, reason: 'no_consent', guardianId: g.id };
   const allowed = db
     .prepare(
       `SELECT 1 FROM guardian_permissions p JOIN students s ON s.id = p.student_id
         WHERE p.guardian_id = ? AND p.student_id = ? AND p.active = 1 AND p.revoked_at IS NULL
-          AND s.status = 'active' AND p.${PERMISSION_COLUMN[type]} = 1`,
+          AND s.status = 'active' AND p.${PERMISSION_COLUMN[type]} = 1 AND ${NOT_HELD}`,
     )
     .get(g.id, studentId);
   return allowed ? { ok: true, guardianId: g.id } : { ok: false, reason: 'no_permission', guardianId: g.id };

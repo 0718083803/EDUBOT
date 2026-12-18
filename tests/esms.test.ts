@@ -5,7 +5,7 @@ import { loadConfig } from '../src/config.js';
 import { purgeExpiredData } from '../src/db/retention.js';
 import { signatureFor } from '../src/esms/auth.js';
 import { ESMS_BASE } from '../src/esms/router.js';
-import { addGuardian } from '../src/students/admin.js';
+import { addGuardian, holdAccess, revokeGuardian, unholdAccess } from '../src/students/admin.js';
 import { linkGuardian, findStudentId } from '../src/students/admin.js';
 import { makeTestContext } from './helpers.js';
 
@@ -383,5 +383,112 @@ describe('ESMS integration: privacy and housekeeping', () => {
     const purged = purgeExpiredData(t.db, 90, new Date(Date.now() + 40 * 86_400_000));
     expect(purged.esms).toBeGreaterThanOrEqual(3);
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM esms_requests').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('Stage A.1: emergency hold (audit A1)', () => {
+  const gid = (t: ReturnType<typeof setup>['t']) => (t.db.prepare("SELECT id FROM guardians WHERE external_ref = 'g:12'").get() as { id: number }).id;
+  const sid = (t: ReturnType<typeof setup>['t']) => (t.db.prepare("SELECT id FROM students WHERE external_ref = 's:41'").get() as { id: number }).id;
+
+  it('a hold on one learner survives the nightly snapshot and a re-sent link from ESMS', async () => {
+    const { t, family, send, events, link, parent } = setup();
+    await family();
+    holdAccess(t.db, { guardianId: gid(t), studentId: sid(t), by: 'Office' });
+    expect(await parent('results')).not.toContain('English');
+    await send('POST', '/snapshots', {
+      snapshot_id: 'snap-h', part: 1, parts: 1, as_of_sequence: 1000,
+      links: [{ guardian_ref: 'g:12', learner_ref: 's:41', relationship: 'mother', permissions: { results: true, fees: true, attendance: true } }],
+    });
+    await events([link({ results: true, fees: true, attendance: true }, 'g:12', 's:41', 2000)]);
+    expect(await parent('results')).not.toContain('English');
+    expect(unholdAccess(t.db, { guardianId: gid(t), studentId: sid(t), by: 'Office' })).toBe(true);
+    expect(await parent("my child's results")).toContain('English: 72 (B)');
+  });
+
+  it('a hold on the whole guardian survives guardian updates, blocks codes, and tells ESMS', async () => {
+    const { t, family, events, guardian, parent, send } = setup();
+    await family();
+    expect(revokeGuardian(t.db, { guardianId: gid(t), by: 'Office' })).toBe('held'); // ESMS record → hold
+    await events([guardian()]);
+    expect(await parent("my child's results")).toContain("isn't registered");
+    const code = await send('POST', '/guardians/g:12/codes', { issued_by: 'u:7' });
+    expect(code.status).toBe(409);
+    expect(code.body.error.message).toContain('on hold');
+    unholdAccess(t.db, { guardianId: gid(t), by: 'Office' });
+    const fb = await send('GET', '/feedback?after=0');
+    const held = fb.body.items.filter((i: { type: string }) => i.type === 'guardian.held').map((i: { data: unknown }) => i.data);
+    expect(held).toEqual([
+      { guardian_ref: 'g:12', learner_ref: null, held: true, at: expect.any(String) },
+      { guardian_ref: 'g:12', learner_ref: null, held: false, at: expect.any(String) },
+    ]);
+    expect(JSON.stringify(t.db.prepare("SELECT action FROM audit_log WHERE action LIKE 'guardian.%hold'").all())).toContain('guardian.unhold');
+  });
+});
+
+describe('Stage A.1: data epoch, contract tidy-up, limits (audit A2-A5)', () => {
+  it('/status gives a data_epoch that stays the same, and differs for a new database', async () => {
+    const a = setup();
+    const b = setup();
+    const e1 = (await a.send('GET', '/status')).body.data_epoch;
+    expect(e1).toMatch(/^[0-9a-f]{32}$/);
+    expect((await a.send('GET', '/status')).body.data_epoch).toBe(e1);
+    expect((await b.send('GET', '/status')).body.data_epoch).not.toBe(e1);
+  });
+
+  it('sync.problem no longer exists as a feedback type', () => {
+    const { t } = setup();
+    expect(() => t.db.prepare("INSERT INTO esms_feedback (type, data_json, created_at) VALUES ('sync.problem', '{}', 'x')").run()).toThrow(/CHECK/);
+  });
+
+  it('+999 numbers are refused (they are never real)', async () => {
+    const { events, guardian } = setup();
+    const res = await events([guardian('g:12', '+999000000000012')]);
+    expect(res.status).toBe(422);
+    expect(res.body.error.details[0]).toMatchObject({ field: 'data.phone_e164' });
+  });
+
+  it('too many bad signatures from one address get 429, but a correctly signed request still works', async () => {
+    const { t, send, events, learner } = setup();
+    const bad = Buffer.from('wrong-secret-wrong-secret-wrong-secret!!').toString('base64');
+    for (let i = 0; i < 20; i++) expect((await events([learner()], { secret: bad })).status).toBe(401);
+    expect((await events([learner()], { secret: bad })).status).toBe(429);
+    expect((await send('GET', '/status')).status).toBe(200);
+    expect(t.output.records.filter((r) => r.msg === 'esms request refused').length).toBe(20); // no log flood
+  });
+});
+
+describe('Stage A.1: the four event types that had no tests (audit A6)', () => {
+  it('attendance.day and attendance.withdraw', async () => {
+    const { family, events, ev, parent } = setup();
+    await family();
+    const today = new Date();
+    const day = (n: number) => new Date(today.getTime() - n * 86_400_000).toISOString().slice(0, 10);
+    await events([ev('attendance.day', { learner_ref: 's:41', date: day(2), status: 'absent' }), ev('attendance.day', { learner_ref: 's:41', date: day(1), status: 'present' })]);
+    const att = await parent('attendance');
+    expect(att).toContain('Absent: 1');
+    expect(att).toContain(`Days absent: ${day(2)}`);
+    await events([ev('attendance.withdraw', { learner_ref: 's:41', date: day(2) })]);
+    const after = await parent('attendance');
+    expect(after).toContain('Absent: 0');
+    expect(after).not.toContain(day(2));
+  });
+
+  it('fees.withdraw', async () => {
+    const { family, events, ev, parent } = setup();
+    await family();
+    await events([ev('fees.summary', { learner_ref: 's:41', period: { ref: 'p:2027-T1', label: 'Term 1 2027', sort_key: '2027-1' }, currency: 'USD', billed_minor: 36000, paid_minor: 0, balance_minor: 36000, as_of: '2027-02-01T09:00:00Z' })]);
+    expect(await parent('fees')).toContain('Balance due: $360');
+    await events([ev('fees.withdraw', { learner_ref: 's:41', period_ref: 'p:2027-T1' })]);
+    const fees = await parent('fees');
+    expect(fees).toContain('no fee balance has been published yet');
+    expect(fees).not.toContain('$360');
+  });
+
+  it('link.remove', async () => {
+    const { family, events, ev, parent } = setup();
+    await family();
+    await events([ev('link.remove', { guardian_ref: 'g:12', learner_ref: 's:41' })]);
+    const reply = await parent('results');
+    expect(reply).not.toContain('English');
   });
 });
