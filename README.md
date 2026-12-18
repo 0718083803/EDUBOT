@@ -4,7 +4,9 @@ EDUBOT is EduVest's official WhatsApp information service for parents, guardians
 It is built in phases. Locally it runs with a **simulator**; in production it connects to the
 school's number through the Meta WhatsApp Cloud API (see [Going live](#going-live)).
 
-> **Status: Phase 2 (core chatbot) complete, with the school's real information loaded.** Parents
+> **Status: Phase 2 and 2.5 complete** (natural-language search with spelling correction, several
+> questions per message, unanswered-question record, tester teaching with school approval).
+> **Next: Phase 3 (student services) on synthetic data only.** Parents
 > can browse school information by topic, type questions, find office contacts and read how the
 > service handles their data. Student services, the admin dashboard and broadcasts come in later phases.
 

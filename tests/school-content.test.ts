@@ -115,6 +115,15 @@ describe('content preview (npm run content:check)', () => {
     expect(answer('about-results')).toContain('62% at O Level and 100% at A Level');
   });
 
+  it('no keyword sends a question to an answer that does not cover it (e.g. "clubs" → sport)', async () => {
+    const { looseKeywords } = await import('../src/content/review.js');
+    const sport = looseKeywords(content).find((l) => l.slug === 'life-sport');
+    expect(sport?.keywords ?? []).not.toContain('clubs');
+    const edited: ContentFile = JSON.parse(JSON.stringify(content));
+    edited.categories[0]!.faqs[0]!.keywords.push('swimming pool');
+    expect(looseKeywords(edited).find((l) => l.slug === edited.categories[0]!.faqs[0]!.slug)?.keywords).toContain('swimming pool');
+  });
+
   it('reports exactly what would change, and changes nothing', () => {
     const db = openDatabase(':memory:');
     runMigrations(db);

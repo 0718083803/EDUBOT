@@ -6,7 +6,7 @@ import { handleIncoming } from '../src/bot/pipeline.js';
 import { parseTeach, Teaching, TEACH_REPLIES } from '../src/bot/teaching.js';
 import { loadConfig } from '../src/config.js';
 import { applyContent, readContentFile } from '../src/content/load.js';
-import { approveSuggestion, draftFaq, listSuggestions, rejectSuggestion } from '../src/content/suggestions.js';
+import { addToExistingAnswer, approveSuggestion, draftFaq, existingAnswer, listSuggestions, rejectSuggestion } from '../src/content/suggestions.js';
 import { purgeExpiredData } from '../src/db/retention.js';
 import type { SimulatorProvider } from '../src/whatsapp/simulator.js';
 import { makeTestContext, TEST_PHONE, TEST_PHONE_2 } from './helpers.js';
@@ -84,10 +84,23 @@ describe('tester teaching', () => {
     expect(listSuggestions(t.db)).toEqual([]);
   });
 
-  it('needs a recent unanswered question first (30 minutes)', async () => {
+  it('can teach after an answer that admits a gap ("daily hours are not yet available")', async () => {
+    const { t, say } = setup();
+    expect(await say('what time does school start')).toContain('not yet available');
+    expect(await say('teach: school begins at 7:15am, lessons start at 7:30am and school closes at 4:20pm')).toContain('approval');
+    expect(listSuggestions(t.db)[0]).toMatchObject({ question: 'what time does school start' });
+  });
+
+  it('remembers the question, not a reply like "1", "thanks" or "hi"', async () => {
+    const { t, say } = setup();
+    await say('what time does school start');
+    await say('hi');
+    await say('teach: 7:15am');
+    expect(listSuggestions(t.db)[0]!.question).toBe('what time does school start');
+  });
+
+  it('needs a recent question first (30 minutes)', async () => {
     const { t, say, later } = setup();
-    expect(await say(`teach: ${ANSWER}`)).toContain('first ask the question');
-    await say('How much are form 1 fees?'); // answered: nothing to teach
     expect(await say(`teach: ${ANSWER}`)).toContain('first ask the question');
     await say(QUESTION);
     later(31);
@@ -173,6 +186,34 @@ describe('school approval (npm run suggestions)', () => {
     expect(listSuggestions(t.db)).toHaveLength(1);
   });
 
+  it('warns when the bot already answers the question (no duplicate answers)', () => {
+    const { t } = setup();
+    expect(existingAnswer(t.db, 'How many campuses are there')?.title).toBe('Where we are');
+    expect(existingAnswer(t.db, 'Does the school have a football team?')).toBeNull();
+  });
+
+  it('can add the suggestion to the EXISTING answer instead of making a duplicate', async () => {
+    const { t, say, contentFile } = setup();
+    await say('what time does school start');
+    await say('teach: school begins at 7:15am and closes at 4:20pm');
+    const [s] = listSuggestions(t.db);
+    const existing = existingAnswer(t.db, s!.question);
+    expect(existing?.slug).toBe('life-term-dates');
+    addToExistingAnswer(t.db, s!.id, { contentFile, faqSlug: existing!.slug });
+    expect(listSuggestions(t.db)).toEqual([]);
+    expect(await say('what time does school start', PARENT)).toContain('School begins at 7:15am and closes at 4:20pm.');
+    expect(() => addToExistingAnswer(t.db, 1, { contentFile, faqSlug: 'life-term-dates' })).toThrow(/no suggestion/);
+  });
+
+  it('refuses an addition that would make the answer too long for WhatsApp, changing nothing', async () => {
+    const { t, say, contentFile } = setup();
+    await say('what time does school start');
+    await say(`teach: ${'long words '.repeat(70)}`);
+    const before = readFileSync(contentFile, 'utf8');
+    expect(() => addToExistingAnswer(t.db, listSuggestions(t.db)[0]!.id, { contentFile, faqSlug: 'life-term-dates' })).toThrow(/880/);
+    expect(readFileSync(contentFile, 'utf8')).toBe(before);
+  });
+
   it('rejecting deletes the suggestion', async () => {
     const { t, say } = setup();
     await say(QUESTION);
@@ -206,6 +247,7 @@ describe('approved answers in the bot\'s own words', async () => {
   it('keeps the meaning: names, numbers, dates and official wording are not changed', () => {
     expect(rewordAnswer('What is the motto?', 'In Education We Invest & In God We Trust')).toBe('In Education We Invest & In God We Trust.');
     expect(tidy('fees r $360 per term, due 12/01/27')).toBe('Fees are $360 per term, due 12/01/27.');
+    expect(tidy('begins at 7:15am,lessons at 7:30, fees $1,000')).toBe('Begins at 7:15am, lessons at 7:30, fees $1,000.');
     expect(rewordAnswer('When do exams start?', 'School starts at 7am. Sport is on Friday.')).toBe('School starts at 7am. Sport is on Friday.');
     expect(rewordAnswer('Does the school have a football team?', 'Yes, there is a boys team that trains on Wednesdays.')).toBe(
       'Yes, there is a boys team that trains on Wednesdays.',

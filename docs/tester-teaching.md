@@ -31,7 +31,8 @@ It stays on until you switch it off: set `TEACHING_ENABLED=false` and restart.
 
 ## How a tester teaches
 
-1. Ask the bot a question it can't answer (it replies that it doesn't have confirmed information).
+1. Ask the bot a question. Teaching works after ANY reply: "I don't have that", an answer that
+   says something is "not yet available", or an answer that is wrong or incomplete.
 2. Within 30 minutes, reply:
    ```
    teach: Yes, the school has a boys and girls football team.
@@ -60,6 +61,10 @@ For each suggestion you see the question, the answer and the tester's name, then
   is Mr T. Chiwetu."*). Press Enter for the bot's words, **o** for the tester's words, or type
   your own. The bot's words never change names, numbers or dates; if no safe rule fits, they're
   just the tidied tester's words. (This is done with fixed rules, not AI.)
+  If the bot **already answers** that question, you see that answer and choose: **e** add the
+  new information to it (best: no duplicate answers), **n** make a separate answer, or **s** skip.
+  If the existing answer says something is "not yet available", remove that sentence from the
+  content file after adding, so it doesn't contradict itself.
 - **r** reject: it's deleted.
 - **s** skip: decide later. **q** quit.
 

@@ -29,7 +29,7 @@ export function tidy(text: string): string {
   s = s.replace(/\bi\b/g, 'I').replace(/\bim\b/gi, "I'm").replace(/\bdont\b/gi, "don't").replace(/\bits\s(?=a|an|the|at|in|on|for|mr|mrs|ms|dr)\b/gi, "it's ");
   s = s.replace(/\b([A-Z])\.(?=[A-Z][a-z])/g, '$1. '); // T.Chiwetu → T. Chiwetu
   s = s.replace(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|june|july|august|september|october|november|december)\b/gi, (d: string) => upperFirst(d.toLowerCase()));
-  s = s.replace(/\s+([,.!?;:])/g, '$1').replace(/([,;:])(?=\S)/g, '$1 ');
+  s = s.replace(/\s+([,.!?;:])/g, '$1').replace(/(?<!\d)([,;:])(?=\S)|([,;:])(?=[^\s\d])/g, (m) => `${m} `); // never inside 7:15 or 1,000
   s = s.replace(/(^|[.!?]\s+)([a-z])/g, (_m, pre: string, ch: string) => pre + ch.toUpperCase());
   if (s && !/[.!?)]$/.test(s)) s += '.';
   return s;

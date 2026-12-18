@@ -226,6 +226,11 @@ if (invokedDirectly) {
       const result = check ? previewContent(db, content) : applyContent(db, content);
       console.log(check ? `PREVIEW ONLY (nothing changed): ${file}` : `Loaded ${file}`);
       console.log(formatLoadResult(result));
+      if (check) {
+        const { formatLooseKeywords, looseKeywords } = await import('./review.js');
+        const review = formatLooseKeywords(looseKeywords(content));
+        if (review) console.log(review);
+      }
       if (check && !result.noChanges) console.log('\nLooks right? Publish with: npm run content:load');
       if (content.sample) console.log(SAMPLE_BANNER);
     } finally {

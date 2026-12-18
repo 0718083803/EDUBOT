@@ -1,6 +1,7 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { contentWords } from '../bot/search.js';
+import { loadBotContext } from '../bot/content.js';
+import { contentWords, searchFaqs } from '../bot/search.js';
 import type { DB } from '../db/index.js';
 import { applyContent, parseContent } from './load.js';
 import { rewordAnswer } from './reword.js';
@@ -52,6 +53,43 @@ export function draftFaq(s: Suggestion) {
     answer: rewordAnswer(fullQuestion, s.answer),
     keywords: words.slice(0, 8),
   };
+}
+
+/** The answer the bot ALREADY gives to this question, if any (avoids duplicate answers). */
+export function existingAnswer(db: DB, question: string): { slug: string; title: string; answer: string } | null {
+  const ctx = loadBotContext(db, { schoolName: 'EDUBOT', retentionDays: 90 });
+  const result = searchFaqs(question, ctx);
+  return result.outcome === 'answer' ? { slug: result.faq.slug, title: result.faq.title, answer: result.faq.answer } : null;
+}
+
+/**
+ * Adds the suggestion to an EXISTING answer as a new paragraph (e.g. the school hours added to
+ * "Term dates & hours"), instead of creating a second answer to the same question.
+ */
+export function addToExistingAnswer(
+  db: DB,
+  id: number,
+  opts: { contentFile: string; faqSlug: string; text?: string; now?: Date },
+): void {
+  const s = getSuggestion(db, id);
+  const raw = JSON.parse(readFileSync(opts.contentFile, 'utf8')) as {
+    categories: Array<{ faqs: Array<{ slug: string; answer: string }> }>;
+  };
+  const faq = raw.categories.flatMap((c) => c.faqs).find((f) => f.slug === opts.faqSlug);
+  if (!faq) throw new Error(`There is no answer "${opts.faqSlug}".`);
+  const addition = opts.text?.trim() || rewordAnswer(s.question, s.answer);
+  faq.answer = `${faq.answer}\n\n${addition}`;
+  if (faq.answer.length > 880) {
+    throw new Error(`The answer would be ${faq.answer.length} characters (WhatsApp limit 880). Shorten it, or approve it as a new answer.`);
+  }
+  const content = parseContent(raw);
+  const tmp = `${opts.contentFile}.tmp`;
+  writeFileSync(tmp, JSON.stringify(raw, null, 2) + '\n');
+  renameSync(tmp, opts.contentFile);
+  db.transaction(() => {
+    applyContent(db, content, opts.now);
+    db.prepare('DELETE FROM teaching_suggestions WHERE id = ?').run(id);
+  })();
 }
 
 export interface ApproveOptions {
@@ -150,6 +188,35 @@ if (invokedDirectly) {
         if (choice !== 'a') {
           console.log('  Skipped.\n');
           continue;
+        }
+        const already = existingAnswer(db, s.question);
+        if (already) {
+          console.log(`\n  The bot already answers this question with "${already.title}":`);
+          console.log(`    ${already.answer.replace(/\n+/g, '\n    ')}`);
+          console.log(`  Tester's words: ${s.answer}`);
+          if (/not (yet )?(available|listed)/i.test(already.answer)) {
+            console.log('  ⚠️ That answer says some information is "not yet available". If you add this, also remove');
+            console.log(`     that sentence from "${already.slug}" in ${config.CONTENT_FILE} so the answer doesn't contradict itself.`);
+          }
+          const addition = rewordAnswer(s.question, s.answer);
+          const how = (
+            await rl.question(`  [e] add to that answer   [n] make a separate answer   [s] skip: `)
+          ).trim().toLowerCase();
+          if (how === 'e') {
+            const typed = (await rl.question(`  Text to add [Enter = "${addition}", o = tester's words, or type your own]: `)).trim();
+            const text = typed === '' ? addition : typed.toLowerCase() === 'o' ? s.answer : typed;
+            try {
+              addToExistingAnswer(db, s.id, { contentFile: config.CONTENT_FILE, faqSlug: already.slug, text });
+              console.log(`  Added to "${already.title}". The bot uses it now.\n`);
+            } catch (err) {
+              console.log(`  Not added, nothing changed:\n  ${(err as Error).message}\n`);
+            }
+            continue;
+          }
+          if (how !== 'n') {
+            console.log('  Skipped.\n');
+            continue;
+          }
         }
         const draft = draftFaq(s);
         topics.forEach((t, i) => console.log(`    ${i + 1}. ${t.title}`));

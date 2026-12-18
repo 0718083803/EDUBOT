@@ -74,11 +74,26 @@ optional shortcuts only. No AI: matching is deterministic and every rule below i
 6. A conversation that opens with a question gets one welcome line above the answer.
 
 **Search** (`bot/search.ts`): question and FAQ text both go through normalise → `ALIASES`
-(number words, known misspellings) → stopwords → stem (plurals, -ing) → `SYNONYMS`
+(number words, known misspellings, texting shorthand: hw → how, skul → school…) →
+`NAME_ALIASES` (names of the same thing confirmed by the school: Campus 1 = main campus = Senior
+Campus; Campus 2 = junior campus = ZJC Campus; Campus 3 = Primary Campus) → stopwords → stem
+(plurals, -ing) → `SYNONYMS`
 (cost/price/tuition → fee, bus/van → transport, address/located → location, start/begin → open);
 "how much" also counts as "fee"; family words (child, son, daughter) are ignored. Scores: keyword
-phrase +4; per question word its best match: keyword +3, title +2, question/topic +1; typos
-(words ≥5 letters, edit distance 1) half weight.
+phrase +4 (each distinct phrase once); per question word its best match: keyword +3, title +2,
+question/topic +1. **Spelling correction** (question only, before scoring): a word of 4+ letters
+the content never uses is replaced by the single closest content word (1 letter wrong; 2 for
+8+ letters; 4–5 letter words must keep their first letter; a tie between two words changes
+nothing; never stopwords or numbers). Remaining typos (≥5 letters, edit distance 1) count half.
+
+**Question kind as tie-breaker** (`rank()`): who / where / when / how much / how many. Only when
+the words alone leave a choice, an answer whose question is the same kind may be picked, and
+only from those same options: "Who is the principal of campus 1?" → the principal, not the
+campus address. It never creates a match.
+
+**Several questions in one message** (`answerSeveral()`): split on ?, !, ;, new lines, ". " and
+"and / also / plus"; up to 3 answers in one reply, plus an honest line for parts it can't answer.
+A single question that merely contains "and" stays one question.
 
 | Confidence | Rule | Reply |
 |---|---|---|
@@ -112,6 +127,23 @@ School information is loaded from `data/content/school-content.json` by `npm run
 deactivated, not deleted. `"sample": true` files must use placeholder contacts only;
 `"sample": false` files are rejected while placeholders remain.
 
+## Learning what to add (Phase 2.5)
+
+- **Unanswered record** (`db/unanswered.ts`, migration 004): text of questions (or parts) the bot
+  could not answer, **without any phone number or hash**, numbers and emails removed, deleted
+  after 30 days; never logged. `npm run unanswered` groups them, most asked first.
+- **Tester teaching** (`bot/teaching.ts`, migration 005, off by default): testers
+  (`TESTER_NUMBERS`, or `all` during testing) reply `teach: …` after any reply to a question.
+  Stored as a suggestion (redacted question, answer, tester name or short code, never the number);
+  **never used until approved**. `npm run suggestions` (`content/suggestions.ts`): approve as a
+  new answer, add to the existing answer, or reject; full content validation; live at once;
+  warns about duplicates and about "not yet available" sentences. Undecided after 60 days: deleted.
+- **Rewording** (`content/reword.ts`): rule-based (no AI) tidy-up and full sentences built from
+  the question; never changes names, numbers, dates or official wording.
+- **Keyword review**: `npm run content:check` lists keywords not mentioned in their own answer.
+- **Linked WhatsApp** (`whatsapp/linked.ts`): temporary, unofficial; one copy per link (lock file),
+  a replaced connection stops instead of fighting.
+
 ## Logging and privacy
 
 - pino structured JSON logs.
@@ -123,7 +155,10 @@ deactivated, not deleted. `"sample": true` files must use placeholder contacts o
 - Tests assert against the actual serialized log output, including full end-to-end conversations.
 - `message_log` stores metadata only (direction, kind, provider, HMAC of the phone number).
 - A retention purge runs at startup and daily: `message_log` and `webhook_events` older than
-  `MESSAGE_LOG_RETENTION_DAYS`, plus expired `sessions`.
+  `MESSAGE_LOG_RETENTION_DAYS`, expired `sessions`, `unanswered_questions` after 30 days and
+  undecided `teaching_suggestions` after 60 days.
+- Message TEXT is stored in exactly two places, both disclosed on /privacy: unanswered questions
+  (no number) and tester suggestions (tester name or short code only).
 
 ## Schema overview (migration 001)
 
@@ -139,7 +174,8 @@ deactivated, not deleted. `"sample": true` files must use placeholder contacts o
 
 ## Current limitations (intentional)
 
-- Content is edited as JSON + a command until the Phase 4 dashboard.
+- Content is edited as JSON + a command until the Phase 4 dashboard; approvals happen in a terminal.
+- The tester "last question" memory is in memory (lost on restart).
 - Matching is rule-based; unusual wording may need extra keywords or a synonym.
 - Conversation context lasts only as long as the session (default 30 minutes).
 - Typed option numbers work only while a clarification is waiting.

@@ -165,10 +165,33 @@ describe('10. unavailable information is answered honestly', () => {
     expect(c.outcome).not.toBe('search:answer');
   });
 
-  it('"Form 1 campus" is ambiguous in the content (the Senior Campus is "Campus 1"), so it asks', () => {
-    const body = c.ask('Where is the Form 1 campus?');
-    expect(c.outcome).toBe('search:clarify');
-    expect(body).toContain('ZJC Campus: Form 1–2');
+  it('"Form 1 campus" is the ZJC Campus (not "Campus 1", which is the Senior Campus)', () => {
+    c.ask('Where is the Form 1 campus?');
+    expect(c.faqSlug).toBe('campus-zjc');
+    c.ask('Where is campus 1?');
+    expect(c.faqSlug).toBe('campus-senior');
+  });
+
+  it('a "who" question gets the person, not the place: principal of campus 1', () => {
+    c.ask('who is the principal of campus 1');
+    expect(c.faqSlug).toBe('taught-principal-main-campus');
+    c.ask('who is the principal of the senior campus');
+    expect(c.faqSlug).toBe('taught-principal-main-campus');
+  });
+
+  it('every name of a campus finds the same answer', () => {
+    for (const q of ['where is campus 1', 'where is the main campus', 'where is the senior campus']) {
+      c.ask(q);
+      expect(c.faqSlug).toBe('campus-senior');
+    }
+    for (const q of ['where is campus 2', 'where is the junior campus', 'where is the zjc campus']) {
+      c.ask(q);
+      expect(c.faqSlug).toBe('campus-zjc');
+    }
+    for (const q of ['where is campus 3', 'where is the primary campus']) {
+      c.ask(q);
+      expect(c.faqSlug).toBe('campus-primary');
+    }
   });
 
   it('"How do I contact the school?" gives the contact details', () => {
@@ -336,7 +359,7 @@ describe('quality review: search accuracy on the real knowledge base', () => {
     ['What is the O Level pass rate?', 'answer:about-results'], // from the end-of-2026 newsletter
     ['Which O Level classes do you offer?', 'answer:about-levels'],
     ['How much does Form 1 cost?', 'answer:fees-form1'],
-    ['Where is the Form 1 campus?', 'clarify:campus-senior,campus-zjc'], // Senior Campus is "Campus 1"
+    ['Where is the Form 1 campus?', 'answer:campus-zjc'], // not "Campus 1" (the Senior Campus)
     ['Can I pay school fees using EcoCash?', 'answer:fees-how-to-pay'],
     ['How much are primary school fees?', 'answer:fees-primary'],
     ['What are the boarding arrangements?', 'none'], // boarding is unconfirmed either way
@@ -391,6 +414,44 @@ describe('quality review: keyword overlap never produces a confident wrong answe
     c.ask('What are the ZIMSEC results?');
     expect(c.faqSlug).toBe('about-results');
   });
+});
+
+describe('18. misspellings and texting shorthand', () => {
+  it.each([
+    ['Hw many campuses does it hv', 'campus-all'],
+    ['wat r the fees for form 1', 'fees-form1'],
+    ['how mch is form 1', 'fees-form1'],
+    ['registration fee for frm 1', 'fees-form1'],
+    ['whr is the skul', 'campus-all'],
+    ['wen does skul open', 'life-term-dates'],
+    ['do you have transprt', 'life-transport'],
+    ['is ther a sibbling discount', 'fees-discount'],
+    ['how do i enrol my chld', 'enrol-how'],
+    ['what is the scince levy', 'fees-science-levy'],
+    ['how much is the unifrom', 'uniform-price'],
+  ])('"%s" → %s', (q, slug) => {
+    c.ask(q);
+    expect(c.faqSlug).toBe(slug);
+  });
+
+  it('a misspelling gets the same reply as the correct spelling', () => {
+    c.ask('how much are the tuition fees');
+    const correct = c.outcome;
+    c.ask('how much are the tution fees');
+    expect(c.outcome).toBe(correct);
+    c.ask('were is the primery school');
+    const typo = c.outcome;
+    c.ask('where is the primary school');
+    expect(typo).toBe(c.outcome);
+  });
+
+  it.each(['Do you sell books?', 'Do you have a swimming pool?', 'can my child play football'])(
+    'spelling correction never invents a match: "%s" → honest fallback',
+    (q) => {
+      c.ask(q);
+      expect(c.outcome).toBe('none');
+    },
+  );
 });
 
 describe('16. campuses: how many, and other spellings', () => {

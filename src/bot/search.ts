@@ -85,6 +85,13 @@ export const ALIASES: Readonly<Record<string, string>> = {
   // campus: common misspellings and other words for it (no FAQ is about geometry compasses)
   compass: 'campus', compasses: 'campuses', campas: 'campuses', campass: 'campuses', campuss: 'campuses',
   campusses: 'campuses', campuces: 'campuses', branch: 'campus', branches: 'campuses',
+  // texting shorthand (common on WhatsApp)
+  hw: 'how', hv: 'have', hav: 'have', wat: 'what', wht: 'what', wot: 'what', whr: 'where', whre: 'where',
+  wer: 'where', wen: 'when', wn: 'when', whn: 'when', wch: 'which', wich: 'which', whch: 'which', hu: 'who',
+  u: 'you', ur: 'your', r: 'are', n: 'and', nd: 'and', dz: 'does', doz: 'does', cn: 'can', ther: 'there',
+  thr: 'there', abt: 'about', pls: 'please', plz: 'please', mch: 'much', mutch: 'much', frm: 'form', fom: 'form',
+  chld: 'child', yr: 'year', skul: 'school', skool: 'school', skl: 'school', schl: 'school', scul: 'school',
+  shool: 'school', scool: 'school', skuls: 'schools',
   // spelling variants
   enroll: 'enrol', enrollment: 'enrolment', enrolments: 'enrolment',
 };
@@ -110,12 +117,24 @@ export function normalizeText(text: string): string {
     .trim();
 }
 
-/** normalizeText + ALIASES. Used for phrase matching on both sides. */
+/**
+ * Different names for the SAME thing, confirmed by the school (2026-12-18). Applied to question
+ * and content alike, so any name finds every answer that uses another one.
+ */
+export const NAME_ALIASES: ReadonlyArray<[RegExp, string]> = [
+  [/ (campus 1|main campus|senior campus) /g, ' senior campus '],
+  [/ (campus 2|junior campus|zjc campus) /g, ' zjc campus '],
+  [/ (campus 3|primary campus) /g, ' primary campus '],
+];
+
+/** normalizeText + ALIASES + NAME_ALIASES. Used for phrase matching on both sides. */
 export function searchText(text: string): string {
-  return normalizeText(text)
+  let t = ` ${normalizeText(text)
     .split(' ')
     .map((w) => ALIASES[w] ?? w)
-    .join(' ');
+    .join(' ')} `;
+  for (const [pattern, name] of NAME_ALIASES) t = t.replace(pattern, name).replace(pattern, name);
+  return t.trim();
 }
 
 export function stem(word: string): string {
@@ -178,7 +197,10 @@ function buildIndex(ctx: BotContext): FaqIndex[] {
     for (const k of faq.keywords) {
       const norm = searchText(k);
       const words = contentWords(k);
-      if (norm.includes(' ')) phrases.push({ text: norm, words });
+      // Count each phrase once ("campus 1" and "main campus" are now the same phrase).
+      if (norm.includes(' ')) {
+        if (!phrases.some((p) => p.text === norm)) phrases.push({ text: norm, words });
+      }
       else words.forEach((w) => keywordWords.add(w));
     }
     return {
@@ -246,22 +268,107 @@ export interface SearchOptions {
   topicId?: number;
 }
 
+/** Bonus for an answer whose question is the same KIND as the parent's (who/where/when/…). */
+export const INTENT_BONUS = 3;
+
+type Intent = 'who' | 'where' | 'when' | 'cost' | 'count';
+
+/**
+ * What kind of thing a question asks for, from its question words: a person ("who"), a place
+ * ("where"), a time ("when", "what time"), a price ("how much") or a number ("how many").
+ * "Who is the principal of campus 1?" asks for a person, so the principal's answer fits better
+ * than the campus's address, even though both match some words.
+ */
+export function questionIntent(text: string): Intent | null {
+  const t = ` ${searchText(text)} `;
+  if (/ who(se|m)? /.test(t)) return 'who';
+  if (/ how much | what does .* cost | price /.test(t)) return 'cost';
+  if (/ how many /.test(t)) return 'count';
+  if (/ when | what time | what date | which day /.test(t)) return 'when';
+  if (/ where /.test(t)) return 'where';
+  return null;
+}
+
+const vocabCache = new WeakMap<Faq[], Set<string>>();
+
+/** Every word the school's content uses (keywords, titles, questions, topic titles). */
+function vocabulary(ctx: BotContext): Set<string> {
+  const cached = vocabCache.get(ctx.faqs);
+  if (cached) return cached;
+  const vocab = new Set<string>();
+  const add = (t: string) => searchText(t).split(' ').forEach((w) => w && vocab.add(w));
+  for (const f of ctx.faqs) [f.title, f.question, ...f.keywords].forEach(add);
+  ctx.categories.forEach((c) => add(c.title));
+  vocabCache.set(ctx.faqs, vocab);
+  return vocab;
+}
+
+/**
+ * Corrects misspelled words to the closest word the school's content uses, so a typo counts
+ * like the real word ("primery" → "primary", "tution fees" → "tuition fees"). Conservative:
+ *  - only words of 4+ letters that the content doesn't use, never stopwords or numbers
+ *  - 1 letter wrong (2 for words of 8+ letters); words of 4–5 letters must keep the first letter
+ *  - when two different content words are equally close, nothing is changed
+ */
+export function correctSpelling(text: string, ctx: BotContext): string {
+  const vocab = vocabulary(ctx);
+  return text
+    .split(' ')
+    .map((w) => {
+      if (w.length < 4 || vocab.has(w) || STOPWORDS.has(w) || /\d/.test(w)) return w;
+      const limit = w.length >= 8 ? 2 : 1;
+      let best = '';
+      let bestDistance = Infinity;
+      let tie = false;
+      for (const v of vocab) {
+        if (v.length < 4 || Math.abs(v.length - w.length) > limit) continue;
+        if (w.length <= 5 && v[0] !== w[0]) continue;
+        const d = editDistance(w, v);
+        if (d > limit || d > bestDistance) continue;
+        if (d === bestDistance && stem(v) !== stem(best)) tie = true;
+        else if (d < bestDistance) {
+          best = v;
+          bestDistance = d;
+          tie = false;
+        }
+      }
+      return best && !tie ? best : w;
+    })
+    .join(' ');
+}
+
 /** Every FAQ that relates to the query at all (score ≥ CANDIDATE_MIN_SCORE), best first. */
-export function scoreAll(query: string, ctx: BotContext, topicBonusFor?: number): Scored[] {
+export function scoreAll(rawQuery: string, ctx: BotContext, topicBonusFor?: number, useIntent = false): Scored[] {
+  const query = correctSpelling(searchText(rawQuery), ctx);
   const text = searchText(query);
   if (!text) return [];
   const words = contentWords(query);
   const distinct = new Set(words).size;
+  const intent = useIntent ? questionIntent(query) : null;
   return buildIndex(ctx)
     .map((e) => {
       const d = scoreDetail(e, text, words);
       let score = d.score;
       if (topicBonusFor !== undefined && score > 0 && e.faq.categoryId === topicBonusFor) score += TOPIC_BONUS;
+      // Only a tie-breaker between answers the words already matched: never creates a match.
+      if (intent && score >= CANDIDATE_MIN_SCORE && questionIntent(e.faq.question) === intent) score += INTENT_BONUS;
       // A question made only of stopwords ("Where is the school?") can only match through an exact phrase.
       return { faq: e.faq, score, coverage: distinct ? d.matched / distinct : 1 };
     })
     .filter((s) => s.score >= CANDIDATE_MIN_SCORE)
     .sort((a, b) => b.score - a.score);
+}
+
+/**
+ * decide(), with the question's kind (who/where/when/…) as a TIE-BREAKER only: when the words
+ * alone leave a choice, the kind may pick one of those same options. It never adds an answer
+ * the words didn't already offer, and never changes a clear answer or a "don't know".
+ */
+export function rank(query: string, ctx: BotContext, topicBonusFor?: number): SearchResult {
+  const alone = decide(scoreAll(query, ctx, topicBonusFor), ctx);
+  if (alone.outcome !== 'clarify') return alone;
+  const withIntent = decide(scoreAll(query, ctx, topicBonusFor, true), ctx);
+  return withIntent.outcome === 'answer' && alone.faqs.some((f) => f.id === withIntent.faq.id) ? withIntent : alone;
 }
 
 /** Applies the three confidence levels to a ranked list. */
@@ -288,14 +395,14 @@ export function decide(scored: Scored[], ctx: BotContext): SearchResult {
 }
 
 export function searchFaqs(query: string, ctx: BotContext, opts: SearchOptions = {}): SearchResult {
-  const alone = decide(scoreAll(query, ctx), ctx);
+  const alone = rank(query, ctx);
   if (alone.outcome === 'answer' || opts.topicId === undefined) return alone;
   const words = contentWords(query);
   if (words.length === 0 || words.length > FOLLOW_UP_MAX_WORDS) return alone;
   // Context only CHOOSES among the answers the question itself made plausible: after a uniform
   // answer, "how much are the fees?" must still ask which fees — never return uniform prices.
   if (alone.outcome !== 'clarify') return alone;
-  const withContext = decide(scoreAll(query, ctx, opts.topicId), ctx);
+  const withContext = rank(query, ctx, opts.topicId);
   const allowed = withContext.outcome === 'answer' && alone.faqs.some((f) => f.id === withContext.faq.id);
   return allowed ? withContext : alone;
 }
@@ -334,7 +441,7 @@ export function answerSeveral(raw: string, ctx: BotContext): SeveralQuestions | 
   const unanswered: string[] = [];
   let leftOver = 0;
   for (const part of parts) {
-    const result = decide(scoreAll(part, ctx), ctx);
+    const result = rank(part, ctx);
     if (result.outcome === 'none') {
       leftOver++;
       unanswered.push(part);

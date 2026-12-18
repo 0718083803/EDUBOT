@@ -1,7 +1,11 @@
 import type { Logger } from 'pino';
 import type { DB } from '../db/index.js';
 import { recordUnanswered } from '../db/unanswered.js';
+import { contentWords } from './search.js';
 import type { Teaching } from './teaching.js';
+
+/** Outcomes of a typed question (search answer, choice, several answers, or "don't know"). */
+const isQuestionOutcome = (outcome: string) => outcome.startsWith('search:') || outcome === 'none';
 import { safeError } from '../logger.js';
 import { hashPhone } from '../phone.js';
 import { validateOutgoing } from '../whatsapp/limits.js';
@@ -118,7 +122,12 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
     return { duplicate: true, replies: 0 };
   }
 
-  if (deps.teaching && prepared.unanswered?.length) deps.teaching.remember(message.from, prepared.unanswered, now);
+  // Testers can teach after ANY reply to a question, including answers that admit a gap
+  // ("daily hours are not yet available"): remember their last real question.
+  if (deps.teaching && message.type === 'text' && message.text && isQuestionOutcome(prepared.trace.outcome)) {
+    const question = prepared.unanswered?.length ? prepared.unanswered : [message.text];
+    if (question.some((q) => contentWords(q).some((w) => /[a-z]/.test(w)))) deps.teaching.remember(message.from, question, now);
+  }
   logger.debug({ ...prepared.trace, newSession: prepared.isNew, replies: prepared.replies.length }, 'message routed');
   for (const reply of prepared.replies) {
     await sendAndLog(deps, reply);
