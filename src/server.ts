@@ -11,6 +11,7 @@ import { runMigrations } from './db/migrate.js';
 import { purgeExpiredData } from './db/retention.js';
 import { createLogger } from './logger.js';
 import { createProvider } from './whatsapp/index.js';
+import { AppError } from './errors.js';
 
 dotenv.config({ quiet: true });
 
@@ -74,9 +75,10 @@ if (provider instanceof LinkedDeviceProvider) {
   provider
     .start(async (message) => {
       await handleIncoming(pipeline, message);
-    }, logger)
+    }, logger, () => shutdown('linked WhatsApp replaced'))
     .catch((err: unknown) => {
-      logger.error({ error: safeError(err) }, 'could not start linked WhatsApp');
+      if (err instanceof AppError) console.error(`\n${err.publicMessage}\n`);
+      else logger.error({ error: safeError(err) }, 'could not start linked WhatsApp');
       process.exit(1);
     });
 }

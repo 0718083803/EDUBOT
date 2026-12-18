@@ -1,4 +1,5 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pino, type Logger } from 'pino';
 import { AppError } from '../errors.js';
 import { safeError } from '../logger.js';
@@ -23,6 +24,51 @@ import type { IncomingMessage, OutgoingMessage, ParsedWebhook, SendResult, Subsc
  */
 
 type Handler = (message: IncomingMessage) => Promise<void>;
+
+const LOCK_FILE = 'edubot.lock';
+
+/** True when a process with this id is running. */
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+/**
+ * Makes sure only ONE EDUBOT uses this WhatsApp link. Two copies on the same link keep
+ * knocking each other off (WhatsApp status 440, "connection replaced"). A lock left behind
+ * by a copy that has stopped is taken over.
+ */
+export function acquireLinkLock(authDir: string, pid = process.pid): void {
+  mkdirSync(authDir, { recursive: true });
+  const path = join(authDir, LOCK_FILE);
+  let other = NaN;
+  try {
+    other = Number(readFileSync(path, 'utf8').trim());
+  } catch {
+    // no lock yet
+  }
+  if (Number.isInteger(other) && other > 0 && other !== pid && isRunning(other)) {
+    throw new AppError(
+      409,
+      'already_running',
+      `EDUBOT WhatsApp is already running on this PC (process ${other}). Use that window, or close it (Ctrl+C) before starting another.`,
+    );
+  }
+  writeFileSync(path, String(pid));
+}
+
+export function releaseLinkLock(authDir: string, pid = process.pid): void {
+  const path = join(authDir, LOCK_FILE);
+  try {
+    if (Number(readFileSync(path, 'utf8').trim()) === pid) rmSync(path, { force: true });
+  } catch {
+    // already gone
+  }
+}
 type Socket = Awaited<ReturnType<typeof import('@whiskeysockets/baileys').makeWASocket>>;
 
 const MAX_REPLY_TARGETS = 20_000;
@@ -39,7 +85,8 @@ export class LinkedDeviceProvider implements WhatsAppProvider {
   constructor(private readonly authDir: string) {}
 
   /** Connects and keeps the connection alive. Shows a QR code in the terminal when pairing is needed. */
-  async start(handler: Handler, logger: Logger): Promise<void> {
+  async start(handler: Handler, logger: Logger, onGiveUp: () => void = () => undefined): Promise<void> {
+    acquireLinkLock(this.authDir);
     const baileys = await import('@whiskeysockets/baileys');
     const { default: qrcode } = await import('qrcode-terminal');
     let resets = 0;
@@ -79,6 +126,16 @@ export class LinkedDeviceProvider implements WhatsAppProvider {
             // Normal right after scanning: WhatsApp asks for one reconnect to finish the link.
             logger.info('QR code accepted; finishing the link (keep this window open)…');
             void connect();
+            return;
+          }
+          if (status === baileys.DisconnectReason.connectionReplaced) {
+            // Another copy (on this PC or elsewhere) took over the same link. Fighting it makes
+            // both drop every few seconds, so this copy steps aside.
+            logger.error(
+              'another EDUBOT (or WhatsApp Web) is using this WhatsApp link, so this copy has stopped. Keep only ONE EDUBOT WhatsApp window open',
+            );
+            this.stop();
+            onGiveUp();
             return;
           }
           if (status === baileys.DisconnectReason.loggedOut) {
@@ -135,6 +192,7 @@ export class LinkedDeviceProvider implements WhatsAppProvider {
   stop(): void {
     this.stopped = true;
     this.sock?.end(undefined);
+    releaseLinkLock(this.authDir);
   }
 
   async send(message: OutgoingMessage): Promise<SendResult> {

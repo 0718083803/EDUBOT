@@ -101,6 +101,7 @@ Trusted testers can suggest answers with `teach: ...`; you approve them with
 | `Missing .env.whatsapp` / `not found` | Do step 2 |
 | `PHONE_HASH_SECRET: … production` | Paste a fresh secret into `.env.whatsapp` (step 2) |
 | QR code too big or garbled | Maximise the PowerShell window, or zoom out with Ctrl+minus, then wait for the next QR code |
+| `disconnected; reconnecting` with `"status":440` again and again, or `another EDUBOT … is using this WhatsApp link` | More than one EDUBOT WhatsApp window is open. Press Ctrl+C in **all** of them, then start **one** with `npm run whatsapp`. (New versions refuse to start a second copy: `EDUBOT WhatsApp is already running`.) |
 | `linked WhatsApp was logged out` | The PC was unlinked on the phone, or the number was blocked. Delete the `data\wa-auth` folder, run `npm run whatsapp` and scan again. If WhatsApp says the number is banned, stop using this method |
 | `disconnected; reconnecting` | Internet dropped; EDUBOT retries on its own |
 | No reply at all | Is the PowerShell window still open and the PC awake? Is the spare phone online? |

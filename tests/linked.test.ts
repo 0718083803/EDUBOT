@@ -139,3 +139,32 @@ describe('linked WhatsApp messages go through the real pipeline', () => {
     await expect(handleIncoming(deps, { id: 'b1', from: TEST_PHONE, timestamp: '', type: 'text', text: 'hi' })).rejects.toThrow(/CHECK constraint/);
   });
 });
+
+describe('only one EDUBOT per WhatsApp link', async () => {
+  const { mkdtempSync, readFileSync, writeFileSync, existsSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { acquireLinkLock, releaseLinkLock } = await import('../src/whatsapp/linked.js');
+
+  it('a second copy refuses to start while the first is running', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'edubot-lock-'));
+    acquireLinkLock(dir, process.ppid); // "another" running process holds the link
+    expect(() => acquireLinkLock(dir)).toThrow(/already running/);
+  });
+
+  it('takes over a lock left behind by a copy that stopped', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'edubot-lock-'));
+    writeFileSync(join(dir, 'edubot.lock'), '999999');
+    expect(() => acquireLinkLock(dir)).not.toThrow();
+    expect(readFileSync(join(dir, 'edubot.lock'), 'utf8')).toBe(String(process.pid));
+    releaseLinkLock(dir);
+    expect(existsSync(join(dir, 'edubot.lock'))).toBe(false);
+  });
+
+  it("never removes another copy's lock", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'edubot-lock-'));
+    acquireLinkLock(dir, process.ppid);
+    releaseLinkLock(dir);
+    expect(existsSync(join(dir, 'edubot.lock'))).toBe(true);
+  });
+});
