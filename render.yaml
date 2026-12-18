@@ -1,0 +1,27 @@
+# Render Blueprint: free web service, built from the Dockerfile. See docs/deploying-render.md.
+# Secrets are NOT stored here: Render asks for each `sync: false` value when you create the service.
+services:
+  - type: web
+    name: edubot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WHATSAPP_PROVIDER
+        value: meta
+      - key: SCHOOL_NAME
+        value: EduVest Learning Institution
+      - key: PHONE_HASH_SECRET
+        generateValue: true
+      - key: META_ACCESS_TOKEN
+        sync: false
+      - key: META_PHONE_NUMBER_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_VERIFY_TOKEN
+        sync: false

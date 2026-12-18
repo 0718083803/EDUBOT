@@ -1,7 +1,7 @@
 # Connecting EDUBOT to WhatsApp (Meta)
 
 This guide covers the Meta side of going live. Do it **together with**
-[deploying.md](deploying.md): the server must be running on its HTTPS address before Meta will
+[deploying-render.md](deploying-render.md) (free) or [deploying.md](deploying.md) (own server): the server must be running on its HTTPS address before Meta will
 accept the webhook (step 6).
 
 > Meta changes the names of its screens from time to time. If a button below is called

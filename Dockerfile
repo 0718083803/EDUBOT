@@ -17,12 +17,16 @@ RUN npm run build && npm prune --omit=dev
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production \
     PORT=3000 \
-    DATABASE_PATH=/data/edubot.db
+    DATABASE_PATH=/data/edubot.db \
+    LOAD_CONTENT_ON_START=true \
+    CONTENT_FILE=/app/data/content/school-content.json
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
 COPY public ./public
+# Official school content, loaded at every start (docker-compose mounts a live copy over it).
+COPY data/content/school-content.json ./data/content/school-content.json
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

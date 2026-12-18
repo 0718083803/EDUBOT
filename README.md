@@ -192,8 +192,11 @@ Each phase is reviewed and approved before the next begins.
 
 ## Going live
 
-1. **Server:** [docs/deploying.md](docs/deploying.md): free Oracle Cloud VM, DuckDNS address,
-   Docker Compose with automatic HTTPS, nightly backups, updating content, emergency stop.
+1. **Hosting**, pick one:
+   - [docs/deploying-render.md](docs/deploying-render.md): **free (usually no card), no server to manage**. Render
+     plus GitHub; sleeps when idle and has no permanent database.
+   - [docs/deploying.md](docs/deploying.md): your own Linux server (e.g. Oracle Cloud) with Docker Compose,
+     automatic HTTPS and nightly backups.
 2. **Meta:** [docs/meta-setup.md](docs/meta-setup.md): add the school number (entered in Meta,
    not in EDUBOT; EDUBOT only needs the *Phone number ID*), permanent token, app secret, webhook,
    privacy policy, Live mode.
