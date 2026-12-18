@@ -214,6 +214,17 @@ describe('school approval (npm run suggestions)', () => {
     expect(readFileSync(contentFile, 'utf8')).toBe(before);
   });
 
+  it("tidies the school's own wording too (capitals, full stop), keeping the meaning", async () => {
+    const { t, say, contentFile } = setup();
+    await say('are there any labs');
+    await say('teach: yes both');
+    const [s] = listSuggestions(t.db);
+    const { slug } = approveSuggestion(t.db, s!.id, { contentFile, topic: 'school-life', answer: 'yes. there is the science lab n computer lab' });
+    const faq = JSON.parse(readFileSync(contentFile, 'utf8')).categories.flatMap((c: { faqs: unknown[] }) => c.faqs)
+      .find((f: { slug: string }) => f.slug === slug);
+    expect(faq.answer).toBe('Yes. There is the science lab and computer lab.');
+  });
+
   it('rejecting deletes the suggestion', async () => {
     const { t, say } = setup();
     await say(QUESTION);

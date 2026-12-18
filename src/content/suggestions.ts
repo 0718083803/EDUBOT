@@ -4,7 +4,7 @@ import { loadBotContext } from '../bot/content.js';
 import { contentWords, searchFaqs } from '../bot/search.js';
 import type { DB } from '../db/index.js';
 import { applyContent, parseContent } from './load.js';
-import { rewordAnswer } from './reword.js';
+import { rewordAnswer, tidy } from './reword.js';
 
 /**
  * The school's approval step for tester suggestions ("teach: ..."): `npm run suggestions`.
@@ -77,7 +77,7 @@ export function addToExistingAnswer(
   };
   const faq = raw.categories.flatMap((c) => c.faqs).find((f) => f.slug === opts.faqSlug);
   if (!faq) throw new Error(`There is no answer "${opts.faqSlug}".`);
-  const addition = opts.text?.trim() || rewordAnswer(s.question, s.answer);
+  const addition = tidy(opts.text?.trim() || rewordAnswer(s.question, s.answer));
   faq.answer = `${faq.answer}\n\n${addition}`;
   if (faq.answer.length > 880) {
     throw new Error(`The answer would be ${faq.answer.length} characters (WhatsApp limit 880). Shorten it, or approve it as a new answer.`);
@@ -123,7 +123,8 @@ export function approveSuggestion(db: DB, id: number, opts: ApproveOptions): { s
     slug,
     title: capitalise(opts.title?.trim() || draft.title),
     question,
-    answer: opts.answer?.trim() || (opts.question ? rewordAnswer(question, s.answer) : draft.answer),
+    // Whatever the wording (bot's, tester's or the school's own), it gets the safe tidy-up.
+    answer: tidy(opts.answer?.trim() || (opts.question ? rewordAnswer(question, s.answer) : draft.answer)),
     keywords: opts.keywords ?? draft.keywords,
   } as { slug: string });
 
