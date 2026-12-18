@@ -178,7 +178,11 @@ if (invokedDirectly) {
       console.log(`${pending.length} suggestion(s) waiting. Only approve information the school has confirmed.\n`);
       for (const s of pending) {
         console.log(formatSuggestion(s));
-        const choice = (await rl.question('\n  [a] approve   [r] reject   [s] skip   [q] quit: ')).trim().toLowerCase();
+        // An empty reply (e.g. a stray Enter) asks again; skipping needs an explicit "s".
+        let choice = '';
+        while (!['a', 'r', 's', 'q'].includes(choice)) {
+          choice = (await rl.question('\n  [a] approve   [r] reject   [s] skip   [q] quit: ')).trim().toLowerCase();
+        }
         if (choice === 'q') break;
         if (choice === 'r') {
           rejectSuggestion(db, s.id);
