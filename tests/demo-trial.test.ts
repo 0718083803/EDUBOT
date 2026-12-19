@@ -7,6 +7,7 @@ import { canView, childrenOf, findGuardian } from '../src/students/access.js';
 import { seedSynthetic } from '../src/students/seed.js';
 import { StudentServices } from '../src/students/service.js';
 import type { SimulatorProvider } from '../src/whatsapp/simulator.js';
+import { toIncomingLinked } from '../src/whatsapp/linkedMapping.js';
 import { makeTestContext } from './helpers.js';
 
 const P1 = '+263770000001'; // seeded: Tariro + Kuda
@@ -67,8 +68,14 @@ describe('demo-only trial: configuration', () => {
     expect(realDataAllowed(both)).toBe(true);
   });
 
-  it('the PC linked mode still refuses student services, trial or not', () => {
-    expect(() => loadConfig({ WHATSAPP_PROVIDER: 'linked', STUDENT_SERVICES_ENABLED: 'true', DEMO_TRIAL_REF: 'x' })).toThrow(/linked/);
+  it('the PC linked mode runs records ONLY for a demo-only trial', () => {
+    const linked = { WHATSAPP_PROVIDER: 'linked', STUDENT_SERVICES_ENABLED: 'true' };
+    expect(() => loadConfig(linked)).toThrow(/linked.*demo-only trial/);
+    const trial = loadConfig({ ...linked, DEMO_TRIAL_REF: 'x', ESMS_INTEGRATION_ENABLED: 'true', ESMS_KEYS: 'k1:' + 'A'.repeat(44) });
+    expect(trial.STUDENT_SERVICES_ENABLED).toBe(true);
+    // real data allowed → the PC mode is refused again, trial reference or not
+    expect(() => loadConfig({ ...linked, DEMO_TRIAL_REF: 'x', STUDENT_DATA_APPROVAL_REF: 'A-1', SECURITY_REVIEW_REF: 'S-1' })).toThrow(/linked/);
+    expect(() => loadConfig({ WHATSAPP_PROVIDER: 'linked', STUDENT_SERVICES_ENABLED: 'true', ESMS_INTEGRATION_ENABLED: 'true', ESMS_KEYS: 'k1:' + 'A'.repeat(44) })).toThrow(/ESMS_INTEGRATION_ENABLED/);
   });
 });
 
@@ -126,5 +133,50 @@ describe('demo-only trial: only made-up people are ever shown', () => {
     expect(t.db.prepare("SELECT is_demo FROM students WHERE admission_no = 'TRIAL-1'").get()).toEqual({ is_demo: 1 });
     addGuardian(t.db, { phone: '+263772222222', name: 'Unmarked', by: 'Office' });
     expect(findGuardian(t.db, '+263772222222')).toBeNull(); // unmarked = treated as real = refused in demo-only mode
+  });
+});
+
+describe('PC linked mode: records only for a number WhatsApp confirmed', () => {
+  it('maps a hidden-number sender as unconfirmed and a real number as confirmed', () => {
+    const now = Date.parse('2026-12-19T10:00:00Z');
+    const m = { key: { id: 'A1', remoteJid: '123456789012345@lid' }, messageTimestamp: now / 1000, message: { conversation: 'hi' } };
+    expect(toIncomingLinked(m, '+123456789012345', now, false)).toMatchObject({ senderUnconfirmed: true });
+    const real = toIncomingLinked({ ...m, key: { id: 'A2', remoteJid: '263770000001@s.whatsapp.net' } }, '+263770000001', now, true);
+    expect(real).not.toHaveProperty('senderUnconfirmed');
+  });
+
+  it('an unconfirmed sender whose stand-in id EQUALS a registered parent gets nothing: no code check, no consent, no records', async () => {
+    const t = makeTestContext();
+    applyContent(t.db, readContentFile('data/content/school-content.json'));
+    const clock = new Date('2026-12-18T08:00:00Z');
+    const seeded = seedSynthetic(t.db, SECRET, clock);
+    const code = seeded.guardians.find((g) => g.phone === P1)!.code;
+    const deps = {
+      db: t.db, provider: t.provider, logger: t.logger, schoolName: 'EduVest', phoneHashSecret: SECRET, retentionDays: 90,
+      clock: () => clock, students: new StudentServices(SECRET, { realDataAllowed: false }),
+    };
+    const sim = t.provider as SimulatorProvider;
+    let n = 0;
+    const sayAs = async (text: string) => {
+      const before = sim.transcript(P1).length;
+      await handleIncoming(deps, { id: `u${++n}`, from: P1, timestamp: '', type: 'text', text, senderUnconfirmed: true });
+      return sim.transcript(P1).slice(before).filter((m) => m.direction === 'outbound')
+        .map((m) => (m.message as { text?: string; body?: string }).text ?? (m.message as { body?: string }).body ?? '').join('\n');
+    };
+    expect(await sayAs("my child's results")).toContain("can't confirm your WhatsApp number");
+    expect(await sayAs(code)).not.toContain('verified');
+    expect(await sayAs('yes')).not.toMatch(/Tariro|Kuda/);
+    const after = (await sayAs("my child's results")) + (await sayAs('1'));
+    expect(after).not.toMatch(/Tariro|Kuda|Mathematics/);
+    // the code was never tried and is still usable from a confirmed sender; no consent recorded
+    expect(t.db.prepare('SELECT SUM(attempts) AS a FROM guardian_verifications').get()).toEqual({ a: 0 });
+    expect(t.db.prepare('SELECT COUNT(*) AS n FROM consent_records').get()).toEqual({ n: 0 });
+    expect(t.db.prepare("SELECT status FROM guardians WHERE phone = ?").get(P1)).not.toEqual({ status: 'verified' });
+  });
+
+  it('the same parent from a confirmed number works normally', async () => {
+    const { signIn, say } = setup(false);
+    await signIn(P1);
+    expect(await say(P1, "my child's results")).not.toContain("can't confirm");
   });
 });

@@ -174,6 +174,8 @@ export class LinkedDeviceProvider implements WhatsAppProvider {
                 message: baileys.normalizeMessageContent(raw.message) as Record<string, unknown> | undefined,
               },
               from,
+              Date.now(),
+              phone !== null, // only a number WhatsApp itself gave counts as confirmed (never LID digits)
             );
             if (!message) continue;
             this.remember(message.from, jid);

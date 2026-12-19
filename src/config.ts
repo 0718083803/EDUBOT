@@ -126,15 +126,18 @@ export const configSchema = z
         ctx.addIssue({ code: 'custom', path: ['META_PHONE_NUMBER_ID'], message: 'must be the numeric Phone Number ID from Meta (not the phone number)' });
       }
     }
-    if (cfg.STUDENT_SERVICES_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked') {
+    // Linked (PC) mode can't always see the sender's real number. Student services and ESMS run on it
+    // ONLY for a demo-only trial: DEMO_TRIAL_REF set and the real-data gate closed (made-up people only).
+    const linkedTrial = cfg.WHATSAPP_PROVIDER === 'linked' && Boolean(cfg.DEMO_TRIAL_REF) && !realDataAllowed(cfg);
+    if (cfg.STUDENT_SERVICES_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked' && !linkedTrial) {
       ctx.addIssue({
         code: 'custom',
         path: ['STUDENT_SERVICES_ENABLED'],
-        message: 'student services cannot run on the linked WhatsApp mode (it cannot always see the sender\'s real number)',
+        message: 'student services can run on the linked WhatsApp mode only for a demo-only trial (DEMO_TRIAL_REF set, real-data references NOT set)',
       });
     }
-    if (cfg.ESMS_INTEGRATION_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked') {
-      ctx.addIssue({ code: 'custom', path: ['ESMS_INTEGRATION_ENABLED'], message: 'the ESMS integration cannot run on the linked WhatsApp mode' });
+    if (cfg.ESMS_INTEGRATION_ENABLED && cfg.WHATSAPP_PROVIDER === 'linked' && !linkedTrial) {
+      ctx.addIssue({ code: 'custom', path: ['ESMS_INTEGRATION_ENABLED'], message: 'the ESMS integration can run on the linked WhatsApp mode only for a demo-only trial' });
     }
     if (cfg.ESMS_INTEGRATION_ENABLED && cfg.ESMS_KEYS.size === 0) {
       ctx.addIssue({ code: 'custom', path: ['ESMS_KEYS'], message: 'required when ESMS_INTEGRATION_ENABLED=true' });

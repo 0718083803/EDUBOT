@@ -78,14 +78,14 @@ function timestampMs(ts: LinkedMessageLike['messageTimestamp']): number | null {
  * stay silent: own messages, groups, status updates, channels, reactions/edits, empty text, or
  * messages older than 24 hours.
  */
-export function toIncomingLinked(m: LinkedMessageLike, from: string | null, now = Date.now()): IncomingMessage | null {
+export function toIncomingLinked(m: LinkedMessageLike, from: string | null, now = Date.now(), confirmed = true): IncomingMessage | null {
   if (m.key.fromMe || !m.key.id || !from || !isPersonalChat(m.key.remoteJid)) return null;
   const content = m.message;
   if (!content) return null;
   const sentAt = timestampMs(m.messageTimestamp) ?? now;
   if (now - sentAt > MAX_MESSAGE_AGE_MS) return null;
 
-  const base = { id: `wa-${m.key.id}`, from, timestamp: new Date(sentAt).toISOString() };
+  const base = { id: `wa-${m.key.id}`, from, timestamp: new Date(sentAt).toISOString(), ...(confirmed ? {} : { senderUnconfirmed: true as const }) };
   const kinds = Object.keys(content).filter((k) => content[k] != null);
 
   const text =

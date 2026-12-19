@@ -277,12 +277,22 @@ class Turn {
   }
 
   private guardian(): Guardian | null {
+    // A sender whose number WhatsApp didn't confirm is never matched to a guardian (no code
+    // check, consent or records), even if the stand-in id happens to equal a registered number.
+    if (this.i.message.senderUnconfirmed) return null;
     const g = findGuardian(this.i.db, this.i.message.from, this.i.mode);
     return g && g.status !== 'suspended' && g.status !== 'revoked' && !isGuardianHeld(this.i.db, g.id) ? g : null;
   }
 
   private unregistered(): RouteOutput {
     logAccess(this.i.db, { guardianId: null, type: 'access', outcome: 'unregistered' }, this.i.now);
+    if (this.i.message.senderUnconfirmed) {
+      return this.say(
+        `I can't confirm your WhatsApp number on this service, so I can't show school records here. Please contact the school office on ${this.office()}.`,
+        undefined,
+        'students:sender-unconfirmed',
+      );
+    }
     return this.say(
       `This WhatsApp number isn't registered for student services. Please contact the school office on ${this.office()}.`,
       undefined,

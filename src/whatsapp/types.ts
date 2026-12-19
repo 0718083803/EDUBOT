@@ -24,6 +24,11 @@ export interface IncomingMessage {
   replyId?: string;
   /** Visible title of the tapped button / list row (type = interactive). */
   replyTitle?: string;
+  /**
+   * true when `from` is NOT a number WhatsApp confirmed (PC linked mode, number hidden: `from` is a
+   * private-id stand-in). Fine for menus; student records are always refused for such a sender.
+   */
+  senderUnconfirmed?: true;
 }
 
 export interface ReplyButton {
