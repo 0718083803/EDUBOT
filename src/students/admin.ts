@@ -25,25 +25,26 @@ const requireBy = (by: string) => {
   return by.trim();
 };
 
-export function addGuardian(db: DB, a: { phone: string; name: string; by: string }, now = new Date()): number {
+/** demo: true marks the person as made up (required while real data isn't allowed). */
+export function addGuardian(db: DB, a: { phone: string; name: string; by: string; demo?: boolean }, now = new Date()): number {
   const by = requireBy(a.by);
   const phone = phoneSchema.parse(a.phone.replace(/[\s()-]/g, ''));
   if (!a.name.trim()) throw new Error('Guardian name is required.');
   const id = Number(
-    db.prepare('INSERT INTO guardians (phone, full_name, created_at, updated_at) VALUES (?, ?, ?, ?)').run(phone, a.name.trim(), now.toISOString(), now.toISOString())
+    db.prepare('INSERT INTO guardians (phone, full_name, is_demo, created_at, updated_at) VALUES (?, ?, ?, ?, ?)').run(phone, a.name.trim(), a.demo ? 1 : 0, now.toISOString(), now.toISOString())
       .lastInsertRowid,
   );
   audit(db, by, 'guardian.add', 'guardian', id, now);
   return id;
 }
 
-export function addStudent(db: DB, a: { admissionNo: string; name: string; className: string; by: string }, now = new Date()): number {
+export function addStudent(db: DB, a: { admissionNo: string; name: string; className: string; by: string; demo?: boolean }, now = new Date()): number {
   const by = requireBy(a.by);
   if (!a.admissionNo.trim() || !a.name.trim() || !a.className.trim()) throw new Error('Admission number, name and class are required.');
   const id = Number(
     db
-      .prepare('INSERT INTO students (admission_no, full_name, class_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)')
-      .run(a.admissionNo.trim(), a.name.trim(), a.className.trim(), now.toISOString(), now.toISOString()).lastInsertRowid,
+      .prepare('INSERT INTO students (admission_no, full_name, class_name, is_demo, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(a.admissionNo.trim(), a.name.trim(), a.className.trim(), a.demo ? 1 : 0, now.toISOString(), now.toISOString()).lastInsertRowid,
   );
   audit(db, by, 'student.add', 'student', id, now);
   return id;

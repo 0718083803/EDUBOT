@@ -4,7 +4,7 @@ import { handleIncoming } from './bot/pipeline.js';
 import { safeError } from './logger.js';
 import { LinkedDeviceProvider } from './whatsapp/linked.js';
 import { resolve } from 'node:path';
-import { ConfigError, isMetaConfigured, loadConfig } from './config.js';
+import { ConfigError, isMetaConfigured, loadConfig, realDataAllowed } from './config.js';
 import { applyContent, readContentFile } from './content/load.js';
 import { openDatabase } from './db/index.js';
 import { runMigrations } from './db/migrate.js';
@@ -84,6 +84,12 @@ if (provider instanceof LinkedDeviceProvider) {
 }
 const server = app.listen(config.PORT, () => {
   logger.info({ port: config.PORT, provider: provider.name, env: config.NODE_ENV }, 'EDUBOT server started');
+  if (config.STUDENT_SERVICES_ENABLED) {
+    logger.info(
+      { realDataAllowed: realDataAllowed(config), demoTrial: Boolean(config.DEMO_TRIAL_REF) },
+      realDataAllowed(config) ? 'student services: real data allowed' : 'student services: DEMO-ONLY (made-up people only)',
+    );
+  }
   if (provider.name === 'simulator') {
     logger.info(`Simulator: http://localhost:${config.PORT}/simulator.html`);
   }

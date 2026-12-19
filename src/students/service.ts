@@ -7,7 +7,7 @@ import type { DB } from '../db/index.js';
 import { getIntSetting } from '../db/settings.js';
 import type { IncomingMessage, OutgoingMessage } from '../whatsapp/types.js';
 import {
-  canView, childrenOf, findGuardian, hasConsent, isGuardianHeld, logAccess, recordConsent,
+  canView, childrenOf, findGuardian, hasConsent, isGuardianHeld, logAccess, recordConsent, type AccessMode,
   type Child, type Guardian, type RecordType,
 } from './access.js';
 import { recordText } from './records.js';
@@ -36,6 +36,8 @@ export interface StudentInput {
   content: BotContext;
   now: Date;
   secret: string;
+  /** Demo-only unless the real-data gate is open (STUDENT_DATA_APPROVAL_REF + SECURITY_REVIEW_REF). */
+  mode: AccessMode;
 }
 
 const RECORD_WORDS: Array<[RecordType, RegExp]> = [
@@ -55,15 +57,18 @@ export function recordTypeFrom(typed: string): RecordType | undefined {
 }
 
 export class StudentServices {
-  constructor(private readonly secret: string) {}
+  constructor(
+    private readonly secret: string,
+    private readonly mode: AccessMode = { realDataAllowed: false },
+  ) {}
 
-  handle(input: Omit<StudentInput, 'secret'>): RouteOutput | null {
-    return new Turn({ ...input, secret: this.secret }).run();
+  handle(input: Omit<StudentInput, 'secret' | 'mode'>): RouteOutput | null {
+    return new Turn({ ...input, secret: this.secret, mode: this.mode }).run();
   }
 
   /** Called when the normal bot recognised a record request it can't answer from FAQs. */
-  startRecords(input: Omit<StudentInput, 'secret'>): RouteOutput {
-    return new Turn({ ...input, secret: this.secret }).startFor(input.message.type === 'text' ? normalizeText(input.message.text ?? '') : '');
+  startRecords(input: Omit<StudentInput, 'secret' | 'mode'>): RouteOutput {
+    return new Turn({ ...input, secret: this.secret, mode: this.mode }).startFor(input.message.type === 'text' ? normalizeText(input.message.text ?? '') : '');
   }
 }
 
@@ -213,7 +218,7 @@ class Turn {
         'students:ask-consent',
       );
     }
-    const children = childrenOf(db, g.id);
+    const children = childrenOf(db, g.id, this.i.mode);
     if (children.length === 0) {
       logAccess(db, { guardianId: g.id, type: 'access', outcome: 'no_permission' }, now);
       return this.say(`No learners are linked to your number yet. Please contact the school office on ${this.office()}.`, undefined, 'students:no-children');
@@ -235,7 +240,7 @@ class Turn {
 
   private show(child: Child, type: RecordType, childCount: number): RouteOutput {
     const { db, now } = this.i;
-    const decision = canView(db, this.i.message.from, child.studentId, type, now); // re-checked EVERY time
+    const decision = canView(db, this.i.message.from, child.studentId, type, now, this.i.mode); // re-checked EVERY time
     const stay: Stu = { step: 'record', childId: child.studentId };
     const options = `Reply *results*, *fees* or *attendance*${childCount > 1 ? ', *other child*' : ''}, or *menu*.`;
     if (!decision.ok) {
@@ -265,14 +270,14 @@ class Turn {
     const g = this.guardian();
     if (!g || !this.stu?.offered) return undefined;
     // Only learners offered in THIS list AND still linked to this guardian now.
-    const children = childrenOf(this.i.db, g.id).filter((c) => this.stu!.offered!.includes(c.studentId));
+    const children = childrenOf(this.i.db, g.id, this.i.mode).filter((c) => this.stu!.offered!.includes(c.studentId));
     const ordered = this.stu.offered.map((id) => children.find((c) => c.studentId === id)).filter((c): c is Child => !!c);
     if (/^[1-9]$/.test(typed)) return ordered[Number(typed) - 1];
     return ordered.find((c) => normalizeText(c.firstName) === typed);
   }
 
   private guardian(): Guardian | null {
-    const g = findGuardian(this.i.db, this.i.message.from);
+    const g = findGuardian(this.i.db, this.i.message.from, this.i.mode);
     return g && g.status !== 'suspended' && g.status !== 'revoked' && !isGuardianHeld(this.i.db, g.id) ? g : null;
   }
 

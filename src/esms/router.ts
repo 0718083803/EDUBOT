@@ -27,7 +27,8 @@ export interface EsmsRouterDeps {
   clock?: () => Date;
 }
 
-export const realDataAllowed = (config: AppConfig) => Boolean(config.STUDENT_DATA_APPROVAL_REF && config.SECURITY_REVIEW_REF);
+export { realDataAllowed } from '../config.js';
+import { realDataAllowed } from '../config.js';
 
 const INVALID = 'One or more events are invalid; nothing was applied.';
 

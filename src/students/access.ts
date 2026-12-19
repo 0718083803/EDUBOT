@@ -39,8 +39,18 @@ export function isGuardianHeld(db: DB, guardianId: number): boolean {
   return Boolean(db.prepare('SELECT 1 FROM access_holds WHERE guardian_id = ? AND student_id IS NULL AND released_at IS NULL').get(guardianId));
 }
 
-export function findGuardian(db: DB, phone: string): Guardian | null {
-  return (db.prepare('SELECT id, status FROM guardians WHERE phone = ?').get(phone) as Guardian | undefined) ?? null;
+/**
+ * Demo-only mode (no real-data approval): only people marked demo may be shown, whoever added them.
+ * The default is the SAFE one: callers must say real data is allowed.
+ */
+export interface AccessMode { realDataAllowed: boolean }
+const DEMO_ONLY: AccessMode = { realDataAllowed: false };
+const DEMO_FILTER = '(? = 1 OR s.is_demo = 1)';
+
+export function findGuardian(db: DB, phone: string, mode: AccessMode = DEMO_ONLY): Guardian | null {
+  const g = db.prepare('SELECT id, status, is_demo FROM guardians WHERE phone = ?').get(phone) as (Guardian & { is_demo: number }) | undefined;
+  if (!g || (!mode.realDataAllowed && g.is_demo !== 1)) return null;
+  return { id: g.id, status: g.status };
 }
 
 export function hasConsent(db: DB, guardianId: number): boolean {
@@ -59,16 +69,17 @@ export function recordConsent(db: DB, guardianId: number, status: 'granted' | 'w
 }
 
 /** The guardian's own active, linked learners (first name and class only). */
-export function childrenOf(db: DB, guardianId: number): Child[] {
+export function childrenOf(db: DB, guardianId: number, mode: AccessMode = DEMO_ONLY): Child[] {
   const rows = db
     .prepare(
       `SELECT s.id AS studentId, s.full_name AS fullName, s.class_name AS className,
               p.can_view_results AS results, p.can_view_fees AS fees, p.can_view_attendance AS attendance
          FROM guardian_permissions p JOIN students s ON s.id = p.student_id
         WHERE p.guardian_id = ? AND p.active = 1 AND p.revoked_at IS NULL AND s.status = 'active' AND ${NOT_HELD}
+          AND ${DEMO_FILTER}
         ORDER BY s.full_name`,
     )
-    .all(guardianId) as Array<{ studentId: number; fullName: string; className: string; results: number; fees: number; attendance: number }>;
+    .all(guardianId, mode.realDataAllowed ? 1 : 0) as Array<{ studentId: number; fullName: string; className: string; results: number; fees: number; attendance: number }>;
   return rows.map((r) => ({
     studentId: r.studentId,
     firstName: r.fullName.trim().split(/\s+/)[0] ?? r.fullName,
@@ -83,8 +94,8 @@ export type AccessDecision =
   | { ok: true; guardianId: number }
   | { ok: false; reason: 'unregistered' | 'not_verified' | 'no_consent' | 'no_permission'; guardianId: number | null };
 
-export function canView(db: DB, phone: string, studentId: number, type: RecordType, now: Date): AccessDecision {
-  const g = findGuardian(db, phone);
+export function canView(db: DB, phone: string, studentId: number, type: RecordType, now: Date, mode: AccessMode = DEMO_ONLY): AccessDecision {
+  const g = findGuardian(db, phone, mode);
   if (!g || g.status === 'suspended' || g.status === 'revoked' || isGuardianHeld(db, g.id)) return { ok: false, reason: 'unregistered', guardianId: g?.id ?? null };
   if (g.status !== 'verified' || !isVerificationCurrent(db, g.id, now)) return { ok: false, reason: 'not_verified', guardianId: g.id };
   if (!hasConsent(db, g.id)) return { ok: false, reason: 'no_consent', guardianId: g.id };
@@ -92,9 +103,9 @@ export function canView(db: DB, phone: string, studentId: number, type: RecordTy
     .prepare(
       `SELECT 1 FROM guardian_permissions p JOIN students s ON s.id = p.student_id
         WHERE p.guardian_id = ? AND p.student_id = ? AND p.active = 1 AND p.revoked_at IS NULL
-          AND s.status = 'active' AND p.${PERMISSION_COLUMN[type]} = 1 AND ${NOT_HELD}`,
+          AND s.status = 'active' AND p.${PERMISSION_COLUMN[type]} = 1 AND ${NOT_HELD} AND ${DEMO_FILTER}`,
     )
-    .get(g.id, studentId);
+    .get(g.id, studentId, mode.realDataAllowed ? 1 : 0);
   return allowed ? { ok: true, guardianId: g.id } : { ok: false, reason: 'no_permission', guardianId: g.id };
 }
 

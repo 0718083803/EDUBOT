@@ -25,7 +25,7 @@ Only give a code to the registered parent, in person, on paper or by a phone cal
 
 const { default: dotenv } = await import('dotenv');
 dotenv.config({ quiet: true });
-const { loadConfig } = await import('../config.js');
+const { loadConfig, realDataAllowed } = await import('../config.js');
 const { openDatabase } = await import('../db/index.js');
 const { runMigrations } = await import('../db/migrate.js');
 
@@ -40,6 +40,11 @@ const { positionals, values } = parseArgs({
 const command = positionals[0];
 const cfg = loadConfig();
 const db = openDatabase(cfg.DATABASE_PATH);
+// While real data isn't allowed (no approval + security review), everything added here is made up (demo).
+const demo = !realDataAllowed(cfg);
+if (demo && (command === 'add-guardian' || command === 'add-student')) {
+  console.log('Demo-only mode: this person is recorded as MADE UP (demo). Do not enter a real learner or parent.');
+}
 runMigrations(db);
 const need = (v: string | undefined, flag: string) => {
   if (!v) throw new Error(`Missing --${flag}.\n\n${HELP}`);
@@ -61,11 +66,11 @@ try {
       break;
     }
     case 'add-guardian':
-      addGuardian(db, { phone: need(values.phone, 'phone'), name: need(values.name, 'name'), by });
+      addGuardian(db, { phone: need(values.phone, 'phone'), name: need(values.name, 'name'), by, demo });
       console.log('Guardian added. Next: link them to a learner, then give them a code.');
       break;
     case 'add-student':
-      addStudent(db, { admissionNo: need(values.adm, 'adm'), name: need(values.name, 'name'), className: need(values.class, 'class'), by });
+      addStudent(db, { admissionNo: need(values.adm, 'adm'), name: need(values.name, 'name'), className: need(values.class, 'class'), by, demo });
       console.log('Learner added.');
       break;
     case 'link':

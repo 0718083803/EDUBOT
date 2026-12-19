@@ -43,9 +43,9 @@ export function seedSynthetic(db: DB, secret: string, now = new Date()): SeedRes
   removeSynthetic(db);
   const day = (offset: number) => new Date(now.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
   return db.transaction(() => {
-    const tariro = addStudent(db, { admissionNo: 'SYN-1001', name: 'Tariro Synthetic', className: 'Form 2B', by: BY }, now);
-    const kuda = addStudent(db, { admissionNo: 'SYN-1002', name: 'Kuda Synthetic', className: 'Grade 4', by: BY }, now);
-    const rufaro = addStudent(db, { admissionNo: 'SYN-1003', name: 'Rufaro Synthetic', className: 'Form 5 Sciences', by: BY }, now);
+    const tariro = addStudent(db, { admissionNo: 'SYN-1001', name: 'Tariro Synthetic', className: 'Form 2B', by: BY, demo: true }, now);
+    const kuda = addStudent(db, { admissionNo: 'SYN-1002', name: 'Kuda Synthetic', className: 'Grade 4', by: BY, demo: true }, now);
+    const rufaro = addStudent(db, { admissionNo: 'SYN-1003', name: 'Rufaro Synthetic', className: 'Form 5 Sciences', by: BY, demo: true }, now);
 
     const results = db.prepare('INSERT INTO results (student_id, term, subject, score, grade, published, published_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
     const pub = now.toISOString();
@@ -68,12 +68,12 @@ export function seedSynthetic(db: DB, secret: string, now = new Date()): SeedRes
     }
     // Rufaro: no attendance published.
 
-    const g1 = addGuardian(db, { phone: '+263770000001', name: 'Parent One (synthetic)', by: BY }, now);
+    const g1 = addGuardian(db, { phone: '+263770000001', name: 'Parent One (synthetic)', by: BY, demo: true }, now);
     linkGuardian(db, { guardianId: g1, studentId: tariro, relationship: 'mother', results: true, fees: true, attendance: true, by: BY }, now);
     linkGuardian(db, { guardianId: g1, studentId: kuda, relationship: 'mother', results: true, fees: true, attendance: true, by: BY }, now);
-    const g2 = addGuardian(db, { phone: '+263770000002', name: 'Parent Two (synthetic)', by: BY }, now);
+    const g2 = addGuardian(db, { phone: '+263770000002', name: 'Parent Two (synthetic)', by: BY, demo: true }, now);
     linkGuardian(db, { guardianId: g2, studentId: rufaro, relationship: 'sponsor', results: true, fees: false, attendance: true, by: BY }, now);
-    addGuardian(db, { phone: '+263770000003', name: 'Parent Three (synthetic)', by: BY }, now); // no learners linked
+    addGuardian(db, { phone: '+263770000003', name: 'Parent Three (synthetic)', by: BY, demo: true }, now); // no learners linked
 
     return {
       guardians: [

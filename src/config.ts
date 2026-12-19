@@ -46,6 +46,11 @@ export const configSchema = z
     STUDENT_DATA_APPROVAL_REF: optionalString,
     /** Reference of the completed Phase 6 security review. With the approval above, opens the real-data gate. */
     SECURITY_REVIEW_REF: optionalString,
+    /**
+     * Reference of the school's go-ahead for a DEMO-ONLY trial (docs/demo-trial-plan.md). Lets student
+     * services run in production without the real-data approval, but only for people marked demo.
+     */
+    DEMO_TRIAL_REF: optionalString,
 
     /** ESMS integration (docs/esms-contract.md). Off unless switched on. */
     ESMS_INTEGRATION_ENABLED: z
@@ -137,11 +142,11 @@ export const configSchema = z
     if (cfg.ESMS_INTEGRATION_ENABLED && !cfg.STUDENT_SERVICES_ENABLED) {
       ctx.addIssue({ code: 'custom', path: ['ESMS_INTEGRATION_ENABLED'], message: 'needs STUDENT_SERVICES_ENABLED=true' });
     }
-    if (cfg.STUDENT_SERVICES_ENABLED && cfg.NODE_ENV === 'production' && !cfg.STUDENT_DATA_APPROVAL_REF) {
+    if (cfg.STUDENT_SERVICES_ENABLED && cfg.NODE_ENV === 'production' && !cfg.STUDENT_DATA_APPROVAL_REF && !cfg.DEMO_TRIAL_REF) {
       ctx.addIssue({
         code: 'custom',
         path: ['STUDENT_DATA_APPROVAL_REF'],
-        message: 'required in production: the school\'s written approval to use real student data',
+        message: 'required in production: the school\'s written approval to use real student data (or DEMO_TRIAL_REF for a demo-only trial)',
       });
     }
     if (cfg.NODE_ENV === 'production' && cfg.WHATSAPP_PROVIDER === 'simulator') {
@@ -169,6 +174,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError(result.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`));
   }
   return result.data;
+}
+
+/** Real learners and guardians may be shown only with BOTH the school's approval and the security review. */
+export function realDataAllowed(cfg: Pick<AppConfig, 'STUDENT_DATA_APPROVAL_REF' | 'SECURITY_REVIEW_REF'>): boolean {
+  return Boolean(cfg.STUDENT_DATA_APPROVAL_REF && cfg.SECURITY_REVIEW_REF);
 }
 
 /** True when every Meta Cloud API credential is present. */
