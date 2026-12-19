@@ -43,7 +43,9 @@ const STOPWORDS = new Set(
     'school eduvest some much many more if so as just also here thanks thank ok okay too kindly pls plz again then ' +
     'provide provides offer offers give gives available ' +
     // family words say who is asking, not what about ("fees for my daughter")
-    'child childs children son sons daughter daughters kid kids'
+    'child childs children son sons daughter daughters kid kids ' +
+    // everyday filler that says nothing about the topic ("do they PARTICIPATE in sports", "fees ALL in all")
+    'all participate participates participating really actually generally usually'
   ).split(' '),
 );
 // "much" is a stopword as a single word but still matters inside the phrase "how much".
@@ -86,7 +88,8 @@ export const ALIASES: Readonly<Record<string, string>> = {
   compass: 'campus', compasses: 'campuses', campas: 'campuses', campass: 'campuses', campuss: 'campuses',
   campusses: 'campuses', campuces: 'campuses', branch: 'campus', branches: 'campuses',
   // texting shorthand (common on WhatsApp)
-  hw: 'how', hv: 'have', hav: 'have', wat: 'what', wht: 'what', wot: 'what', whr: 'where', whre: 'where',
+  hw: 'how', hv: 'have', hav: 'have', wat: 'what', wht: 'what', wot: 'what', wt: 'what', wts: 'what', whts: 'what',
+  whats: 'what', watz: 'what', wats: 'what', whr: 'where', whre: 'where',
   wer: 'where', wen: 'when', wn: 'when', whn: 'when', wch: 'which', wich: 'which', whch: 'which', hu: 'who',
   u: 'you', ur: 'your', r: 'are', n: 'and', nd: 'and', dz: 'does', doz: 'does', cn: 'can', ther: 'there',
   thr: 'there', abt: 'about', pls: 'please', plz: 'please', mch: 'much', mutch: 'much', frm: 'form', fom: 'form',
