@@ -21,9 +21,19 @@ import type {
  * Development/testing only — config validation forbids it in production.
  */
 
+/** How the simulator keeps a sent PDF: in memory only, as base64 the chat UI can open. */
+export interface SimDocument {
+  to: string;
+  type: 'document';
+  fileName: string;
+  caption?: string;
+  bytes: number;
+  pdfBase64: string;
+}
+
 export type TranscriptEntry =
   | { direction: 'inbound'; at: string; message: IncomingMessage }
-  | { direction: 'outbound'; at: string; messageId: string; message: OutgoingMessage };
+  | { direction: 'outbound'; at: string; messageId: string; message: Exclude<OutgoingMessage, { type: 'document' }> | SimDocument };
 
 const MAX_ENTRIES_PER_PHONE = 200;
 
@@ -57,11 +67,23 @@ export function toIncomingMessage(input: SimulatorInbound): IncomingMessage {
 
 export class SimulatorProvider implements WhatsAppProvider {
   readonly name = 'simulator' as const;
+  readonly supportsDocuments = true;
   private readonly transcripts = new Map<string, TranscriptEntry[]>();
 
   async send(message: OutgoingMessage): Promise<SendResult> {
     const messageId = `sim-out-${randomUUID()}`;
-    this.append(message.to, { direction: 'outbound', at: new Date().toISOString(), messageId, message });
+    const kept =
+      message.type === 'document'
+        ? {
+            to: message.to,
+            type: 'document' as const,
+            fileName: message.fileName,
+            ...(message.caption ? { caption: message.caption } : {}),
+            bytes: message.data.length,
+            pdfBase64: message.data.toString('base64'),
+          }
+        : message;
+    this.append(message.to, { direction: 'outbound', at: new Date().toISOString(), messageId, message: kept });
     return { messageId };
   }
 

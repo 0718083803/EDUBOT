@@ -124,5 +124,7 @@ export function toPlainText(m: OutgoingMessage): string {
     }
     case 'template':
       throw new Error('Template messages are not available on a linked WhatsApp account');
+    case 'document':
+      return m.caption ?? '';
   }
 }

@@ -1,3 +1,4 @@
+import { renderJob } from '../documents/data.js';
 import type { Logger } from 'pino';
 import type { DB } from '../db/index.js';
 import { recordUnanswered } from '../db/unanswered.js';
@@ -102,11 +103,13 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
         trace: { screen: session.state.screen, outcome: 'teach' },
         isNew: session.isNew,
         unanswered: undefined,
+        documents: [],
+        isSample: content.isSample,
       };
     }
 
     // Student services first (verification, consent, records); otherwise the normal bot.
-    const studentInput = { db, message, session, content, now };
+    const studentInput = { db, message, session, content, now, documents: provider.supportsDocuments };
     let result = deps.students?.handle(studentInput) ?? route({ message, session, content });
     // The normal bot recognised a request for a child's records ("results", "my son's report"):
     // with student services on, that starts the verified flow instead of "coming soon".
@@ -123,7 +126,7 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
     saveSession(db, message.from, result.state, content.sessionMinutes, now);
     if (result.unanswered?.length) recordUnanswered(db, result.unanswered, now);
     logMessageMeta(deps, message.from, 'inbound', message.type === 'unsupported' ? 'other' : message.type);
-    return { replies, trace: result.trace, isNew: session.isNew, unanswered: result.unanswered };
+    return { replies, trace: result.trace, isNew: session.isNew, unanswered: result.unanswered, documents: result.documents ?? [], isSample: content.isSample };
   })();
 
   if (!prepared) {
@@ -141,7 +144,22 @@ export async function handleIncoming(deps: PipelineDeps, message: IncomingMessag
   for (const reply of prepared.replies) {
     await sendAndLog(deps, reply);
   }
-  return { duplicate: false, replies: prepared.replies.length };
+  // PDFs: drawn in memory now that the transaction is closed, from data loaded after the access check.
+  for (const job of prepared.documents) {
+    let doc: OutgoingMessage;
+    try {
+      doc = await renderJob(job);
+      const problems = validateOutgoing(doc);
+      if (problems.length) throw new Error(`document check failed: ${problems.join('; ')}`);
+    } catch (err) {
+      logger.error({ error: safeError(err), kind: job.kind }, 'could not draw a PDF; told the parent instead');
+      await sendAndLog(deps, text({ to: message.from, isSample: prepared.isSample }, DOCUMENT_FALLBACK));
+      break;
+    }
+    await sendAndLog(deps, doc);
+    logger.info({ kind: job.kind }, 'PDF sent');
+  }
+  return { duplicate: false, replies: prepared.replies.length + prepared.documents.length };
 }
 
 /** Processes everything in a parsed webhook. Status updates are acknowledged only (tracking: Phase 5). */
@@ -159,9 +177,11 @@ export async function handleWebhook(deps: PipelineDeps, parsed: ParsedWebhook): 
   }
 }
 
+const DOCUMENT_FALLBACK = "Sorry, I couldn't make the PDF just now. Please try again later, or ask the school office.";
+
 async function sendAndLog(deps: PipelineDeps, reply: OutgoingMessage): Promise<void> {
   await deps.provider.send(reply);
-  const kind = reply.type === 'text' ? 'text' : reply.type === 'template' ? 'template' : 'interactive';
+  const kind = reply.type === 'text' ? 'text' : reply.type === 'template' ? 'template' : reply.type === 'document' ? 'other' : 'interactive';
   logMessageMeta(deps, reply.to, 'outbound', kind);
 }
 

@@ -1,0 +1,6 @@
+80 | A | Excellent work. Keep it up. | An excellent term. Keep up the hard work and stay focused. | Outstanding results. Well done, keep aiming high.
+70 | B | Good work. Aim for excellence. | A good term. With a little more effort, excellent results are within reach. | Good results. Keep working hard.
+60 | C | Satisfactory. More practice will help. | A satisfactory term. Regular revision will raise the marks further. | Fair results. More effort will bring better marks.
+50 | D | Fair attempt. Work harder in this subject. | A fair term. More effort and regular revision are needed to improve. | A pass, but more effort is needed next term.
+40 | E | Below average. Needs more effort. | Below average. Must work harder and ask for help in difficult subjects. | Results are below expectations. Please see the class teacher.
+0 | U | Weak. Needs extra support and practice. | A weak term. Needs close support from home and school to improve. | Results are a concern. Parents are asked to meet the school.

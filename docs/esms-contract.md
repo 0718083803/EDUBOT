@@ -1,7 +1,34 @@
 # ESMS → EDUBOT integration contract (Stage 0)
 
-**Status: v1.2. v1 approved 2026-12-18; v1.2 approved with Stage A.1 ("just do stages A.1 and B").
-v1.2 changes are listed first; v1.1 below.**
+**Status: v1.3. v1 approved 2026-12-18; v1.2 approved with Stage A.1 ("just do stages A.1 and B");
+v1.3 approved 2026-12-19 with the documents stage (docs/documents-stage-plan.md).
+v1.3 changes are listed first, then v1.2 and v1.1.**
+
+### v1.3 changes (documents stage: PDF report cards and receipts)
+All additions are **optional fields or new event types**, so a v1.2 sender stays valid.
+**Deploy EDUBOT first**: a v1.2 EDUBOT rejects the new fields (`422 unknown_field`).
+1. **`learner.upsert` adds optional `last_name`** (≤ 40), only for the full name on report cards.
+2. **`results.release` subjects add optional `mark` and `out_of`** (0–10000, at most 1 decimal; `mark ≤ out_of`;
+   sent together) and **`remark`** (≤ 80 or `null`). `grade` is no longer always `null`.
+3. **`results.release` adds optional `report`**: `title` (≤ 40), `average` (0–100, 1 decimal),
+   `subjects_passed`, `subjects_total` (1–30), `class_teacher_remark` and `principal_remark` (≤ 200 or `null`).
+4. **Grades and remarks come ONLY from the school's report rules.** A director saves mark bands, a pass mark and a
+   report title in ESMS, with the reference of the school's written decision. Remarks are **generated from those
+   bands**; free-typed teacher comments are still never sent (`comment` stays forbidden). Without saved rules,
+   `grade` is `null`, and `remark` and `report` are left out.
+5. **New `receipt.issued`** (subject: learner + receipt) with:
+   - `learner_ref`, `receipt_number` (`^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$`), `issued_at`;
+   - `period` {`ref`, `label`, `sort_key`}, `currency`, `amount_minor` (≥ 1), `balance_after_minor` (≥ 0);
+   - `payment_method` (`cash` | `bank_transfer` | `card` | `mobile_money` | `other`), optional `payment_reference` (≤ 40);
+   - `items` [1–20 × {`period_label`, `fee_category`, `amount_minor`}].
+
+   **Never sent:** the staff member who recorded it, notes, and the admission number.
+   Receipts follow the fee rule (Q1): sent with the learner's fee balances, and skipped for withheld terms.
+6. **New `receipt.withdraw`** {`learner_ref`, `receipt_number`}. It is always sent when the payment is reversed,
+   whatever the fee rule, and with `fees.withdraw` for the receipt's term.
+7. **EDUBOT draws PDFs on request only.** Report cards (approved layout, docs/report-card/) and receipts are
+   drawn when a verified parent asks, after the same access check as the text reply. They are sent as a
+   WhatsApp document and never written to disk.
 
 ### v1.2 changes (from the Stage A audit, docs/stage-a-audit.md)
 1. **`GET /status` returns `data_epoch`** (32 lowercase hex characters, created once with EDUBOT's
@@ -116,10 +143,10 @@ committed, logged or shown again. Test and production use different secrets.
   `g:<guardian_id>`, `s:<student_id>`, `c:<campus_id>`, `t:<term_id>`, `p:<academic_period>`, `u:<user_id>`.
   They are never names or admission numbers. EDUBOT stores them as `external_ref`.
 - **Personal data that is sent:** the guardian's phone (E.164, e.g. `+263771234567`), the learner's
-  **first name** and class, released records (§5), and consent states.
-- **Never sent:** guardian names, learner surnames, dates of birth, admission numbers, addresses,
-  receipts, payment methods, teacher comments (`comment` stays rejected unless the school answers
-  Q6 "yes" and the contract is revised), staff names (staff are `u:<id>`).
+  **first name**, **surname** (v1.3) and class, released records (§5) including generated grades and remarks
+  and payment receipts (v1.3), and consent states.
+- **Never sent:** guardian names, dates of birth, admission numbers, addresses, free-typed teacher
+  comments (`comment` stays rejected), staff names (staff are `u:<id>`).
 - **Demo flag:** every guardian and learner carries `is_demo` (from ESMS `is_demo`). While EDUBOT's
   real-data gate is closed (no `STUDENT_DATA_APPROVAL_REF`, Phase 6 review not done), any event
   about a non-demo person is refused with `403 real_data_not_permitted`, and nothing in that batch is applied.
@@ -159,6 +186,8 @@ ESMS sends a batch of **1–100 events**, in outbox order:
 | `fees.withdraw` | learner + period | `learner_ref`, `period_ref` |
 | `attendance.day` | learner + date | `learner_ref`, `date` (YYYY-MM-DD), `status` (`present` \| `absent` \| `late` \| `excused`). Sent only from **completed and locked** sessions; one status per learner per day (rule: **Q8**) |
 | `attendance.withdraw` | learner + date | `learner_ref`, `date` |
+| `receipt.issued` (v1.3) | learner + receipt | see v1.3 #5 |
+| `receipt.withdraw` (v1.3) | learner + receipt | `learner_ref`, `receipt_number` |
 
 **Order of dependencies:** a `link.upsert` naming a guardian or learner EDUBOT has never received
 is invalid (`422 unknown_reference`). ESMS sends `guardian.upsert`/`learner.upsert` first; its

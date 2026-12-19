@@ -1,3 +1,4 @@
+import type { DocumentJob } from '../documents/data.js';
 import type { IncomingMessage, OutgoingMessage } from '../whatsapp/types.js';
 import type { BotContext } from './content.js';
 import { answerFlow, narrowedFlow, severalAnswersFlow } from './flows/answer.js';
@@ -37,6 +38,8 @@ export interface RouteOutput {
   trace: { screen: SessionState['screen']; outcome: string };
   /** Question text that got no answer (unanswered-questions record). NEVER logged. */
   unanswered?: string[];
+  /** PDFs to draw and send after the transaction (data loaded after the access check). NEVER logged. */
+  documents?: DocumentJob[];
 }
 
 export type Router = (input: RouteInput) => RouteOutput;

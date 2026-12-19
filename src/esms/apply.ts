@@ -44,6 +44,9 @@ export function subjectOf(e: EsmsEvent): string {
     case 'attendance.day':
     case 'attendance.withdraw':
       return `attendance:${e.data.learner_ref}|${e.data.date}`;
+    case 'receipt.issued':
+    case 'receipt.withdraw':
+      return `receipt:${e.data.learner_ref}|${e.data.receipt_number}`;
   }
 }
 
@@ -184,12 +187,13 @@ function applyOne(db: DB, e: EsmsEvent, index: number, nowIso: string): void {
       const id = studentIdByRef(db, d.learner_ref);
       if (id === undefined) {
         db.prepare(
-          `INSERT INTO students (admission_no, full_name, class_name, status, external_ref, source, is_demo, campus_ref, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 'esms', ?, ?, ?, ?)`,
-        ).run(`ESMS-${d.learner_ref}`, d.first_name, d.class_name, status, d.learner_ref, +d.is_demo, d.campus_ref, nowIso, nowIso);
+          `INSERT INTO students (admission_no, full_name, last_name, class_name, status, external_ref, source, is_demo, campus_ref, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'esms', ?, ?, ?, ?)`,
+        ).run(`ESMS-${d.learner_ref}`, d.first_name, d.last_name ?? null, d.class_name, status, d.learner_ref, +d.is_demo, d.campus_ref, nowIso, nowIso);
       } else {
-        db.prepare('UPDATE students SET full_name = ?, class_name = ?, status = ?, is_demo = ?, campus_ref = ?, updated_at = ? WHERE id = ?').run(
+        db.prepare('UPDATE students SET full_name = ?, last_name = ?, class_name = ?, status = ?, is_demo = ?, campus_ref = ?, updated_at = ? WHERE id = ?').run(
           d.first_name,
+          d.last_name ?? null,
           d.class_name,
           status,
           +d.is_demo,
@@ -204,8 +208,8 @@ function applyOne(db: DB, e: EsmsEvent, index: number, nowIso: string): void {
       const id = studentIdByRef(db, e.data.learner_ref);
       if (id === undefined) return;
       deactivateLinks(db, 'student_id', id, nowIso);
-      for (const t of ['results', 'fees', 'attendance']) db.prepare(`DELETE FROM ${t} WHERE student_id = ?`).run(id);
-      db.prepare("UPDATE students SET status = 'inactive', full_name = 'removed', updated_at = ? WHERE id = ?").run(nowIso, id);
+      for (const t of ['results', 'fees', 'attendance', 'report_summaries', 'receipts']) db.prepare(`DELETE FROM ${t} WHERE student_id = ?`).run(id);
+      db.prepare("UPDATE students SET status = 'inactive', full_name = 'removed', last_name = NULL, updated_at = ? WHERE id = ?").run(nowIso, id);
       return;
     }
     case 'link.upsert': {
@@ -233,16 +237,29 @@ function applyOne(db: DB, e: EsmsEvent, index: number, nowIso: string): void {
       const d = e.data;
       const s = requireStudent(db, d.learner_ref, index);
       db.prepare('DELETE FROM results WHERE student_id = ? AND (term_ref = ? OR term = ?)').run(s, d.term.ref, d.term.sort_key);
+      db.prepare('DELETE FROM report_summaries WHERE student_id = ? AND (term_ref = ? OR term = ?)').run(s, d.term.ref, d.term.sort_key);
       const insert = db.prepare(
-        `INSERT INTO results (student_id, term, term_label, term_ref, subject, score, grade, published, published_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+        `INSERT INTO results (student_id, term, term_label, term_ref, subject, score, grade, mark, out_of, remark, published, published_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       );
-      for (const sub of d.subjects) insert.run(s, d.term.sort_key, d.term.label, d.term.ref, sub.subject, sub.percentage, sub.grade, d.released_at, nowIso, nowIso);
+      for (const sub of d.subjects) {
+        insert.run(s, d.term.sort_key, d.term.label, d.term.ref, sub.subject, sub.percentage, sub.grade, sub.mark ?? null, sub.out_of ?? null, sub.remark ?? null, d.released_at, nowIso, nowIso);
+      }
+      if (d.report) {
+        const r = d.report;
+        db.prepare(
+          `INSERT INTO report_summaries (student_id, term_ref, term, title, average, subjects_passed, subjects_total, class_teacher_remark, principal_remark, released_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(s, d.term.ref, d.term.sort_key, r.title, r.average, r.subjects_passed, r.subjects_total, r.class_teacher_remark, r.principal_remark, d.released_at, nowIso);
+      }
       return;
     }
     case 'results.withdraw': {
       const s = studentIdByRef(db, e.data.learner_ref);
-      if (s !== undefined) db.prepare('DELETE FROM results WHERE student_id = ? AND term_ref = ?').run(s, e.data.term_ref);
+      if (s !== undefined) {
+        db.prepare('DELETE FROM results WHERE student_id = ? AND term_ref = ?').run(s, e.data.term_ref);
+        db.prepare('DELETE FROM report_summaries WHERE student_id = ? AND term_ref = ?').run(s, e.data.term_ref);
+      }
       return;
     }
     case 'fees.summary': {
@@ -267,6 +284,28 @@ function applyOne(db: DB, e: EsmsEvent, index: number, nowIso: string): void {
         `INSERT INTO attendance (student_id, date, status, published, published_at, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)
          ON CONFLICT (student_id, date) DO UPDATE SET status = excluded.status, published = 1, updated_at = excluded.updated_at`,
       ).run(s, d.date, d.status, nowIso, nowIso, nowIso);
+      return;
+    }
+    case 'receipt.issued': {
+      const d = e.data;
+      const s = requireStudent(db, d.learner_ref, index);
+      db.prepare(
+        `INSERT INTO receipts (student_id, receipt_number, issued_at, period_ref, period_label, period_sort, currency, amount_minor, balance_after_minor,
+                               payment_method, payment_reference, items_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (student_id, receipt_number) DO UPDATE SET issued_at = excluded.issued_at, period_ref = excluded.period_ref,
+           period_label = excluded.period_label, period_sort = excluded.period_sort, currency = excluded.currency,
+           amount_minor = excluded.amount_minor, balance_after_minor = excluded.balance_after_minor, payment_method = excluded.payment_method,
+           payment_reference = excluded.payment_reference, items_json = excluded.items_json, updated_at = excluded.updated_at`,
+      ).run(
+        s, d.receipt_number, d.issued_at, d.period.ref, d.period.label, d.period.sort_key, d.currency, d.amount_minor, d.balance_after_minor,
+        d.payment_method, d.payment_reference ?? null, JSON.stringify(d.items), nowIso, nowIso,
+      );
+      return;
+    }
+    case 'receipt.withdraw': {
+      const s = studentIdByRef(db, e.data.learner_ref);
+      if (s !== undefined) db.prepare('DELETE FROM receipts WHERE student_id = ? AND receipt_number = ?').run(s, e.data.receipt_number);
       return;
     }
     case 'attendance.withdraw': {

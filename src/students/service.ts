@@ -11,6 +11,7 @@ import {
   type Child, type Guardian, type RecordType,
 } from './access.js';
 import { recordText } from './records.js';
+import { receiptsData, reportCardData, type DocumentJob } from '../documents/data.js';
 import { emitGuardianFeedback } from '../esms/feedback.js';
 import { checkCode, hasActiveCode, isVerificationCurrent, normaliseCode } from './verification.js';
 
@@ -38,6 +39,8 @@ export interface StudentInput {
   secret: string;
   /** Demo-only unless the real-data gate is open (STUDENT_DATA_APPROVAL_REF + SECURITY_REVIEW_REF). */
   mode: AccessMode;
+  /** Can this WhatsApp connection send PDFs? (documents stage: linked and simulator yes, Meta not yet) */
+  documents?: boolean;
 }
 
 const RECORD_WORDS: Array<[RecordType, RegExp]> = [
@@ -51,6 +54,14 @@ const NO = new Set(['no', 'n', 'kwete', 'cha', 'no thanks', 'cancel']);
 const WITHDRAW = /\b(stop records|withdraw consent|stop student services)\b/;
 const OTHER_CHILD = /\b(other|another|different|change|switch) (child|learner|kid)\b/;
 const START = /\b(verify|my child'?s? records|student services|child'?s records)\b/;
+// After a record is shown: "pdf" / "report card" → the report card as a PDF; "receipts" → receipt PDFs.
+const RECEIPT_WORDS = /\b(receipts?|send my receipts)\b/;
+const PDF_WORDS = /\b(pdf|report card|send as pdf)\b/;
+export function documentFrom(typed: string): RecordType | undefined {
+  if (RECEIPT_WORDS.test(typed)) return 'fees';
+  if (PDF_WORDS.test(typed)) return 'results';
+  return undefined;
+}
 
 export function recordTypeFrom(typed: string): RecordType | undefined {
   return RECORD_WORDS.find(([, re]) => re.test(typed))?.[0];
@@ -74,7 +85,10 @@ export class StudentServices {
 
 class Turn {
   private readonly replies: OutgoingMessage[] = [];
+  private readonly jobs: DocumentJob[] = [];
   private readonly stu: Stu | undefined;
+  /** The parent asked for the PDF version of the record (only in the record step). */
+  private wantsDocument = false;
 
   constructor(private readonly i: StudentInput) {
     this.stu = i.session.isNew ? undefined : i.session.state.stu;
@@ -119,6 +133,12 @@ class Turn {
       }
       case 'record': {
         if (OTHER_CHILD.test(typed)) return this.next({ step: 'child' }, true);
+        const doc = documentFrom(typed);
+        if (doc && typed.split(' ').length <= 5) {
+          if (!this.i.documents) return this.say(`PDF copies aren't available on this WhatsApp number yet. Please ask the school office on ${this.office()}.`, this.stu, 'students:pdf-unavailable');
+          this.wantsDocument = true;
+          return this.next({ ...this.stu, want: doc });
+        }
         const want = recordTypeFrom(typed);
         if (want && typed.split(' ').length <= 4) return this.next({ ...this.stu, want });
         break;
@@ -257,11 +277,30 @@ class Turn {
     const body = recordText(db, child.studentId, type, now);
     logAccess(db, { guardianId: decision.guardianId, studentId: child.studentId, type, outcome: body ? 'shown' : 'not_published' }, now);
     const head = `${child.firstName} (${child.className})`;
-    return this.say(
-      body ? `${head}\n\n${body}\n\n${options}` : `${head}: no ${LABEL[type]} has been published yet.\n\n${options}`,
-      stay,
-      body ? `students:shown-${type}` : 'students:not-published',
-    );
+    if (!body) return this.say(`${head}: no ${LABEL[type]} has been published yet.\n\n${options}`, stay, 'students:not-published');
+
+    if (this.wantsDocument && type !== 'attendance') return this.document(child, type, stay, options);
+    const receiptCount = type === 'fees' && this.i.documents ? receiptsData(db, child.studentId, now).length : 0;
+    const pdfHint =
+      !this.i.documents ? '' : type === 'results' ? '\n\nReply *pdf* to get the report card as a PDF.' : receiptCount ? '\n\nReply *receipts* to get your latest payment receipts as PDFs.' : '';
+    return this.say(`${head}\n\n${body}${pdfHint}\n\n${options}`, stay, `students:shown-${type}`);
+  }
+
+  /** The PDF version, from the SAME published rows the access check just allowed. Drawn after the transaction. */
+  private document(child: Child, type: 'results' | 'fees', stay: Stu, options: string): RouteOutput {
+    const { db, now } = this.i;
+    const to = this.i.message.from;
+    if (type === 'results') {
+      const data = reportCardData(db, child.studentId, now);
+      if (!data) return this.say(`${child.firstName}: no results have been published yet.\n\n${options}`, stay, 'students:not-published');
+      this.jobs.push({ to, kind: 'report', data });
+      return this.say(`Here is ${child.firstName}'s report card for ${data.termLabel} as a PDF. 📄\n\n${options}`, stay, 'students:pdf-results');
+    }
+    const receipts = receiptsData(db, child.studentId, now);
+    if (receipts.length === 0) return this.say(`There are no payment receipts for ${child.firstName} to send yet.\n\n${options}`, stay, 'students:no-receipts');
+    for (const data of receipts) this.jobs.push({ to, kind: 'receipt', data });
+    const which = receipts.length === 1 ? 'the latest payment receipt' : `the latest ${receipts.length} payment receipts`;
+    return this.say(`Here ${receipts.length === 1 ? 'is' : 'are'} ${which} for ${child.firstName} as PDF${receipts.length === 1 ? '' : 's'}. 📄\n\n${options}`, stay, 'students:pdf-receipts');
   }
 
   // ───────── helpers ─────────
@@ -311,6 +350,6 @@ class Turn {
   private say(body: string, stu: Stu | undefined, outcome: string): RouteOutput {
     this.replies.push(text(this.msg(), body));
     const state: SessionState = { v: 1, screen: 'students', options: [], misses: 0, greeted: true, ...(stu ? { stu } : {}) };
-    return { replies: this.replies, state, trace: { screen: 'students', outcome } };
+    return { replies: this.replies, state, trace: { screen: 'students', outcome }, ...(this.jobs.length ? { documents: this.jobs } : {}) };
   }
 }

@@ -24,7 +24,7 @@ export function removeSynthetic(db: DB): void {
   db.transaction(() => {
     const students = `SELECT id FROM students WHERE admission_no LIKE '${SYNTHETIC_PREFIX}%'`;
     const guardians = "SELECT id FROM guardians WHERE full_name LIKE '%(synthetic)'";
-    for (const t of ['results', 'fees', 'attendance']) db.prepare(`DELETE FROM ${t} WHERE student_id IN (${students})`).run();
+    for (const t of ['results', 'fees', 'attendance', 'report_summaries', 'receipts']) db.prepare(`DELETE FROM ${t} WHERE student_id IN (${students})`).run();
     db.prepare(`DELETE FROM guardian_permissions WHERE student_id IN (${students}) OR guardian_id IN (${guardians})`).run();
     db.prepare(`DELETE FROM guardian_verifications WHERE guardian_id IN (${guardians})`).run();
     db.prepare(`DELETE FROM consent_records WHERE guardian_id IN (${guardians})`).run();

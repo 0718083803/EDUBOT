@@ -75,6 +75,7 @@ const MAX_REPLY_TARGETS = 20_000;
 
 export class LinkedDeviceProvider implements WhatsAppProvider {
   readonly name = 'linked' as const;
+  readonly supportsDocuments = true;
   private sock: Socket | undefined;
   private open = false;
   private stopped = false;
@@ -201,6 +202,16 @@ export class LinkedDeviceProvider implements WhatsAppProvider {
     const sock = this.sock;
     if (!sock || !this.open) throw new AppError(503, 'linked_not_connected', 'WhatsApp is not connected');
     const jid = this.replyTo.get(message.to) ?? `${message.to.replace(/^\+/, '')}@s.whatsapp.net`;
+    if (message.type === 'document') {
+      // Sent straight from memory; Baileys uploads it encrypted to WhatsApp. Nothing touches the disk.
+      const sent = await sock.sendMessage(jid, {
+        document: message.data,
+        mimetype: message.mimeType,
+        fileName: message.fileName,
+        ...(message.caption ? { caption: message.caption } : {}),
+      });
+      return { messageId: sent?.key.id ?? `linked-${Date.now()}` };
+    }
     const text = toPlainText(message);
 
     await sock.sendPresenceUpdate('composing', jid).catch(() => undefined);

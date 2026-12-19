@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: EDUBOT ESMS integration API
-  version: 1.2.0
+  version: 1.3.0
   summary: Outbound-only API that the EduVest School Management System (ESMS) calls on EDUBOT.
   description: |
     Stage 0 contract (DRAFT, awaiting approval). The prose rules in docs/esms-contract.md are part of
@@ -314,6 +314,8 @@ components:
         - $ref: '#/components/schemas/FeesWithdraw'
         - $ref: '#/components/schemas/AttendanceDay'
         - $ref: '#/components/schemas/AttendanceWithdraw'
+        - $ref: '#/components/schemas/ReceiptIssued'
+        - $ref: '#/components/schemas/ReceiptWithdraw'
       discriminator:
         propertyName: type
         mapping:
@@ -329,6 +331,8 @@ components:
           fees.withdraw: '#/components/schemas/FeesWithdraw'
           attendance.day: '#/components/schemas/AttendanceDay'
           attendance.withdraw: '#/components/schemas/AttendanceWithdraw'
+          receipt.issued: '#/components/schemas/ReceiptIssued'
+          receipt.withdraw: '#/components/schemas/ReceiptWithdraw'
 
     EventBase:
       type: object
@@ -389,6 +393,7 @@ components:
               properties:
                 learner_ref: { $ref: '#/components/schemas/LearnerRef' }
                 first_name: { $ref: '#/components/schemas/ShortText' }
+                last_name: { $ref: '#/components/schemas/ShortText' }  # v1.3, optional
                 class_name: { $ref: '#/components/schemas/ShortText' }
                 campus_ref: { $ref: '#/components/schemas/CampusRef' }
                 status: { type: string, enum: [active, pending, withdrawn] }
@@ -444,6 +449,17 @@ components:
                 term: { $ref: '#/components/schemas/Term' }
                 released_at: { $ref: '#/components/schemas/Timestamp' }
                 released_by: { $ref: '#/components/schemas/UserRef' }
+                report:  # v1.3, optional: only when the school's report rules are saved
+                  type: object
+                  additionalProperties: false
+                  required: [title, average, subjects_passed, subjects_total, class_teacher_remark, principal_remark]
+                  properties:
+                    title: { $ref: '#/components/schemas/ShortText' }
+                    average: { type: number, minimum: 0, maximum: 100, multipleOf: 0.1 }
+                    subjects_passed: { type: integer, minimum: 0, maximum: 30 }
+                    subjects_total: { type: integer, minimum: 1, maximum: 30 }
+                    class_teacher_remark: { type: ['string', 'null'], minLength: 1, maxLength: 200 }
+                    principal_remark: { type: ['string', 'null'], minLength: 1, maxLength: 200 }
                 subjects:
                   type: array
                   minItems: 1
@@ -456,6 +472,9 @@ components:
                       subject: { $ref: '#/components/schemas/ShortText' }
                       percentage: { type: number, minimum: 0, maximum: 100, multipleOf: 0.1 }
                       grade: { type: ['string', 'null'], minLength: 1, maxLength: 4 }
+                      mark: { type: number, minimum: 0, maximum: 10000, multipleOf: 0.1 }  # v1.3, with out_of; mark <= out_of
+                      out_of: { type: number, minimum: 0.1, maximum: 10000, multipleOf: 0.1 }  # v1.3
+                      remark: { type: ['string', 'null'], minLength: 1, maxLength: 80 }  # v1.3, generated from the school's bands
 
     ResultsWithdraw:
       allOf:
@@ -532,6 +551,57 @@ components:
               properties:
                 learner_ref: { $ref: '#/components/schemas/LearnerRef' }
                 date: { $ref: '#/components/schemas/Date' }
+
+    ReceiptNumber:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$'
+
+    ReceiptIssued:  # v1.3
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: receipt.issued }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, receipt_number, issued_at, period, currency, amount_minor, balance_after_minor, payment_method, items]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                receipt_number: { $ref: '#/components/schemas/ReceiptNumber' }
+                issued_at: { $ref: '#/components/schemas/Timestamp' }
+                period: { $ref: '#/components/schemas/Period' }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                amount_minor: { type: integer, minimum: 1, maximum: 100000000 }
+                balance_after_minor: { type: integer, minimum: 0, maximum: 100000000 }
+                payment_method: { type: string, enum: [cash, bank_transfer, card, mobile_money, other] }
+                payment_reference: { $ref: '#/components/schemas/ShortText' }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [period_label, fee_category, amount_minor]
+                    properties:
+                      period_label: { $ref: '#/components/schemas/ShortText' }
+                      fee_category: { $ref: '#/components/schemas/ShortText' }
+                      amount_minor: { type: integer, minimum: 1, maximum: 100000000 }
+
+    ReceiptWithdraw:  # v1.3
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          properties:
+            type: { const: receipt.withdraw }
+            data:
+              type: object
+              additionalProperties: false
+              required: [learner_ref, receipt_number]
+              properties:
+                learner_ref: { $ref: '#/components/schemas/LearnerRef' }
+                receipt_number: { $ref: '#/components/schemas/ReceiptNumber' }
 
     EventBatchResult:
       type: object

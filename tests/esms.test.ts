@@ -163,10 +163,11 @@ describe('ESMS integration: events', () => {
 
   it('unknown fields are refused, so extra personal data cannot slip through', async () => {
     const { events, learner } = setup();
-    const res = await events([learner('s:41', 'Tariro', { last_name: 'Moyo' })]);
+    // v1.3 allows last_name on learners only; anything else unlisted is still refused.
+    const res = await events([learner('s:41', 'Tariro', { date_of_birth: '2010-01-01' })]);
     expect(res.status).toBe(422);
     expect(res.body.error.details[0]).toMatchObject({ index: 0, problem: 'unknown_field' });
-    expect(JSON.stringify(res.body)).not.toContain('Moyo');
+    expect(JSON.stringify(res.body)).not.toContain('2010-01-01');
   });
 
   it('a link to a learner EDUBOT never received → 422 unknown_reference, nothing applied', async () => {

@@ -1,0 +1,17 @@
+70 | {name} shows motivation, initiative and self direction. He/ She analyses and assesses accurately the value and meaning of information. The performance this term deserves commendation.
+70 | {name} is a conscientious, hard working learner. He/ She has done well and must strive to perform even better. Keep it up!
+70 | {name} is a self motivated learner and consistently puts forth good efforts which is reflected in the result. Keep it up!
+70 | {name} tackles all assignments and tasks in an organised manner and sets achievable goals, adhering to timelines. The performance this term is notable. Keep it up!
+70 | {name} has made outstanding progress in all academic areas as is reflected in the result. Keep it up!
+70 | {name} has an exceptionally positive attitude towards learning and is a joy to have in the classroom. The result reflects the commitment and effort. Keep it up!
+70 | {name} is a motivated student who participates enthusiastically in class. His/ Her willingness to lead and take initiative is notable. The performance this term is laudable. Keep it up!
+70 | {name}'s commitment to learning and progressing with diligent effort is reflected in the result. Keep it up!
+70 | {name} applies reasoning skills consistently with thorough understanding. The result reflects his/ her commitment in a profound way. Keep it up!
+70 | {name} demonstrates a genuine interest in learning and approaches all tasks and assignments with a sincere desire to succeed. Well done this term.
+50 | {name} is capable of achieving higher grades but needs focus and commitment. Developing a positive attitude to learning will help him/ her significantly in the future.
+50 | {name} is a considerate learner who needs to move further by establishing a consistent study routine and seeking remedial assistance when the need is felt.
+50 | {name} is eager to do well in academics, but has some difficulty in reaching the academic goals as outlined. Independent effort with focus and initiative will help him/ her to improve his/ her performance in the next term.
+50 | {name} is usually focused, but occasionally needs reminders to stay on task. Asking questions to clarify meaning and ensure understanding will help to strengthen his/ her academic pursuits.
+50 | {name} needs frequent reminders to stay focused and use class time more productively. He/ She is encouraged to seek assistance prior to due dates in order to ensure that concepts are understood.
+0 | {name} could have definitely performed better. Greater consistency in completion of assignments, improved study habits and regular participation would help enhance academic achievement.
+0 | In spite of reminders, requests and consistent communication, {name}'s lack of interest and initiative has affected the result. Commitment and diligent effort will help {name} experience success in academic areas.

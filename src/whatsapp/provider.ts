@@ -16,6 +16,9 @@ import type {
 export interface WhatsAppProvider {
   readonly name: ProviderName;
 
+  /** Can this connection send PDF documents? (Meta: not until its own stage.) */
+  readonly supportsDocuments: boolean;
+
   /** Send one message to a user. Throws on failure. */
   send(message: OutgoingMessage): Promise<SendResult>;
 

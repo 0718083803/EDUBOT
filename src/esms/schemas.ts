@@ -14,6 +14,11 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((s) => Number.isFini
 const shortText = z.string().trim().min(1).max(40).regex(/^[^\u0000-\u001F\u007F]+$/);
 const sortKey = z.string().regex(/^\d{4}-[0-9A-Za-z]{1,10}$/);
 const amount = z.number().int().min(0).max(100_000_000);
+// eslint-disable-next-line no-control-regex
+const remarkText = (max: number) => z.string().trim().min(1).max(max).regex(/^[^\u0000-\u001F\u007F]+$/);
+const oneDecimal = (min: number, max: number) =>
+  z.number().min(min).max(max).refine((n) => Math.abs(n * 10 - Math.round(n * 10)) < 1e-9, 'at most 1 decimal place');
+const receiptNumber = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/);
 const balance = z.number().int().min(-100_000_000).max(100_000_000);
 
 export const permissionsSchema = z.strictObject({ results: z.boolean(), fees: z.boolean(), attendance: z.boolean() });
@@ -52,6 +57,7 @@ export const eventSchema = z.discriminatedUnion('type', [
     z.strictObject({
       learner_ref: learnerRef,
       first_name: shortText,
+      last_name: shortText.optional(), // v1.3: only for the full name on PDF report cards
       class_name: shortText,
       campus_ref: campusRef,
       status: z.enum(['active', 'pending', 'withdrawn']),
@@ -72,13 +78,30 @@ export const eventSchema = z.discriminatedUnion('type', [
             subject: shortText,
             percentage: z.number().min(0).max(100).refine((n) => Math.abs(n * 10 - Math.round(n * 10)) < 1e-9, 'at most 1 decimal place'),
             grade: z.string().trim().min(1).max(4).nullable(),
-          }),
+            // v1.3: generated in ESMS from the school's report rules
+            mark: oneDecimal(0, 10_000).optional(),
+            out_of: oneDecimal(0.1, 10_000).optional(),
+            remark: remarkText(80).nullable().optional(),
+          })
+          .refine((x) => (x.mark === undefined) === (x.out_of === undefined), { message: 'mark and out_of go together', path: ['out_of'] })
+          .refine((x) => x.mark === undefined || x.out_of === undefined || x.mark <= x.out_of, { message: 'mark must not exceed out_of', path: ['mark'] }),
         )
         .min(1)
         .max(30)
         .refine((s) => new Set(s.map((x) => x.subject.toLowerCase())).size === s.length, 'subjects must be unique'),
       released_at: timestamp,
       released_by: userRef,
+      report: z
+        .strictObject({
+          title: shortText,
+          average: oneDecimal(0, 100),
+          subjects_passed: z.number().int().min(0).max(30),
+          subjects_total: z.number().int().min(1).max(30),
+          class_teacher_remark: remarkText(400).nullable(), // from the school's comment bank; "{name}" is filled in here
+          principal_remark: remarkText(200).nullable(),
+        })
+        .refine((r) => r.subjects_passed <= r.subjects_total, { message: 'subjects_passed must not exceed subjects_total', path: ['subjects_passed'] })
+        .optional(),
     }),
   ),
   event('results.withdraw', z.strictObject({ learner_ref: learnerRef, term_ref: termRef })),
@@ -97,6 +120,25 @@ export const eventSchema = z.discriminatedUnion('type', [
   event('fees.withdraw', z.strictObject({ learner_ref: learnerRef, period_ref: periodRef })),
   event('attendance.day', z.strictObject({ learner_ref: learnerRef, date, status: z.enum(['present', 'absent', 'late', 'excused']) })),
   event('attendance.withdraw', z.strictObject({ learner_ref: learnerRef, date })),
+  event(
+    'receipt.issued',
+    z.strictObject({
+      learner_ref: learnerRef,
+      receipt_number: receiptNumber,
+      issued_at: timestamp,
+      period: periodSchema,
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      amount_minor: z.number().int().min(1).max(100_000_000),
+      balance_after_minor: amount,
+      payment_method: z.enum(['cash', 'bank_transfer', 'card', 'mobile_money', 'other']),
+      payment_reference: shortText.optional(),
+      items: z
+        .array(z.strictObject({ period_label: shortText, fee_category: shortText, amount_minor: z.number().int().min(1).max(100_000_000) }))
+        .min(1)
+        .max(20),
+    }),
+  ),
+  event('receipt.withdraw', z.strictObject({ learner_ref: learnerRef, receipt_number: receiptNumber })),
 ]);
 export type EsmsEvent = z.infer<typeof eventSchema>;
 

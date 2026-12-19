@@ -17,6 +17,7 @@ export const LIMITS = {
   rowTitle: 24,
   rowDescription: 72,
   replyId: 200,
+  maxDocumentBytes: 5 * 1024 * 1024, // our own cap for PDFs (WhatsApp allows far more)
 } as const;
 
 /** Returns a list of limit violations; an empty list means the message is valid. */
@@ -77,6 +78,12 @@ export function validateOutgoing(message: OutgoingMessage): string[] {
     }
     case 'template':
       if (!/^[a-z0-9_]{1,512}$/.test(message.templateName)) problems.push('templateName is invalid');
+      break;
+    case 'document':
+      if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}\.pdf$/.test(message.fileName)) problems.push('fileName is invalid');
+      len('caption', message.caption, LIMITS.textBody);
+      if (message.data.length < 5 || message.data.length > LIMITS.maxDocumentBytes) problems.push(`document must be 1-${LIMITS.maxDocumentBytes} bytes`);
+      else if (message.data.subarray(0, 5).toString('latin1') !== '%PDF-') problems.push('document is not a PDF');
       break;
   }
   return problems;

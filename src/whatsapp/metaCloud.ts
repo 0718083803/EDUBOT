@@ -43,6 +43,7 @@ export interface MetaProviderOptions {
 
 export class MetaCloudProvider implements WhatsAppProvider {
   readonly name = 'meta' as const;
+  readonly supportsDocuments = false; // needs a media upload first: a later stage
   private readonly configured: boolean;
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
@@ -222,6 +223,9 @@ export function toGraphMessage(m: OutgoingMessage): Record<string, unknown> {
           },
         },
       };
+    case 'document':
+      // Meta needs a media upload first (and keeps the file for a while): a later stage.
+      throw new AppError(501, 'documents_not_supported', 'PDF documents are not sent through Meta yet');
     case 'template':
       return {
         ...base,

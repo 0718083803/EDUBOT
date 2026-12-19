@@ -81,6 +81,18 @@ function renderEntry(entry) {
       s.rows.forEach((r) => choices.append(choiceButton(r.id, r.title, r.description)));
     });
     li.append(toggle, choices);
+  } else if (m.type === 'document') {
+    // A PDF the bot sent: opened from memory (a blob URL), never saved by the simulator.
+    const open = el('button', 'list-toggle', `📄 ${m.fileName} (${Math.max(1, Math.round(m.bytes / 1024))} KB)`);
+    open.type = 'button';
+    open.addEventListener('click', () => {
+      const bytes = Uint8Array.from(atob(m.pdfBase64), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+    li.append(open);
+    if (m.caption) li.append(formatted(m.caption));
   } else if (m.type === 'template') {
     li.append(el('div', 'tag', `Template: ${m.templateName} (${m.language})`));
     li.append(el('div', '', m.params.join(' · ')));

@@ -52,7 +52,9 @@ export type OutgoingMessage =
   | { to: string; type: 'text'; text: string }
   | { to: string; type: 'buttons'; body: string; buttons: ReplyButton[]; footer?: string }
   | { to: string; type: 'list'; body: string; buttonLabel: string; sections: ListSection[]; footer?: string }
-  | { to: string; type: 'template'; templateName: string; language: string; params: string[] };
+  | { to: string; type: 'template'; templateName: string; language: string; params: string[] }
+  // A PDF drawn in memory for a verified parent (documents stage). Never written to disk or logged.
+  | { to: string; type: 'document'; fileName: string; mimeType: 'application/pdf'; data: Buffer; caption?: string };
 
 export interface SendResult {
   /** Provider message id of the sent message (used for delivery tracking). */
