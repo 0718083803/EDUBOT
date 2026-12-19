@@ -70,6 +70,35 @@ that codes are stored only as HMAC hashes.
 - **Desktop app not driven:** these tests used ESMS's services, not its screens. A short manual
   check of the WhatsApp page in the desktop app is still worth doing.
 
+## Extra: two families (same day)
+`scripts/stage-d/two_families.py`, demo copy only, with one fresh EDUBOT database.
+**Parent A** (guardian 1, child learner 1 = 72), **Parent B** (guardian 3, children learners 2 = 58 and
+3 = 91), and **guardian 2** (shares learner 1, fees only). Placeholder results rule in the copy only.
+**18 of 18 checks passed** in the final clean run:
+
+| # | Check | Result |
+|---|---|---|
+| F0 | Three distinct test numbers; EDUBOT received all three guardians and three learners' results | ✅ |
+| F1 | Parent A's code typed from Parent B's phone is refused; each code works only on its own phone | ✅ |
+| F2 | Parent A sees their child's 72, and no mark or name of B's children | ✅ |
+| F3 | Parent A typing B's child's name, "other child" or "2" never reaches B's children | ✅ |
+| F4 | Parent B gets "Which child?" with only their two children, and reaches 58 and 91, never 72 | ✅ |
+| F5 | Guardian 2 (fees only, same child as A) does not see results | ✅ |
+| F6 | An unregistered number sees nothing | ✅ |
+| F7 | ESMS refuses to give Parent B the same WhatsApp number as Parent A | ✅ |
+| F8 | Results unticked for Parent A → hidden for A at once; Parent B unaffected | ✅ |
+
+Privacy: the server log contained none of the three codes, the phone numbers or the names. EDUBOT's
+database had no code, surname, admission number or guardian name.
+
+On the way: the demo learners are on different campuses and an ESMS term belongs to one campus, so the
+script makes one test term per campus. Parent B's script first picked a child by typing a name, but
+EDUBOT asks for a number. Fixed to follow the parent's flow; no system change.
+
+**Observation:** after a fallback reply ("I don't currently have confirmed information…"), typing
+*other child* on its own isn't recognised; the parent has to ask for results again first. It's a
+usability gap, not an access problem. Worth a small fix later.
+
 ## Not covered (Stage D2, after Stages P and C)
 Notifications (Stage C), Render or any deployment, PostgreSQL (Stage P), real data.
 

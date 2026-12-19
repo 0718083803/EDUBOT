@@ -22,6 +22,8 @@ bash $D/stop-edubot.sh;  python $D/driver.py failure_queue
 bash $D/start-edubot.sh &;  python $D/driver.py failure_recover wrong_key
 bash $D/stop-edubot.sh;  rm -f $E2E_DIR/edubot-e2e.db*;  bash $D/start-edubot.sh &
 python $D/driver.py data_loss s7
+# Two families (stop EDUBOT, delete $E2E_DIR/edubot-e2e.db*, start it again first):
+python $D/two_families.py fam_setup fam_codes fam_views
 bash $D/stop-edubot.sh
 ```
 
