@@ -1,4 +1,5 @@
 import type { Faq } from '../content.js';
+import { renderNarrowed, type Narrowed } from '../lists.js';
 import { text } from '../messages.js';
 import { contactPhrase } from './fallback.js';
 import { nextState, type FlowInput, type FlowOutput } from './types.js';
@@ -31,6 +32,18 @@ export function answerFlow(input: FlowInput, faqId: number, outcome = 'answer', 
   return {
     replies: [text(input.msg, prefix ? `${prefix}\n\n${body}` : body)],
     state: nextState(input.state, { screen: 'faq', faqId: faq.id, categoryId: faq.categoryId }),
+    outcome,
+  };
+}
+
+/**
+ * Only the part of a list the parent asked about ("Boys' items: Blazer $35"). Remembers the FAQ,
+ * so a further follow-up ("and the girls?") narrows the same list.
+ */
+export function narrowedFlow(input: FlowInput, n: Narrowed, outcome: string): FlowOutput {
+  return {
+    replies: [text(input.msg, renderNarrowed(n))],
+    state: nextState(input.state, { screen: 'faq', faqId: n.faq.id, categoryId: n.faq.categoryId }),
     outcome,
   };
 }

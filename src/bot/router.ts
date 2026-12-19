@@ -1,6 +1,7 @@
 import type { IncomingMessage, OutgoingMessage } from '../whatsapp/types.js';
 import type { BotContext } from './content.js';
-import { answerFlow, severalAnswersFlow } from './flows/answer.js';
+import { answerFlow, narrowedFlow, severalAnswersFlow } from './flows/answer.js';
+import { allListFaqs, findInAnyList, narrowList } from './lists.js';
 import { categoryFlow } from './flows/category.js';
 import { contactFlow } from './flows/contact.js';
 import { clarifyFlow } from './flows/clarify.js';
@@ -118,6 +119,26 @@ function dispatch(input: FlowInput, message: IncomingMessage): FlowOutput {
     if (typedOption) return handleTap(input, typedOption.id);
   }
   if (/^[1-9]$/.test(typed)) return typeQuestionFlow(input);
+
+  // Price lists inside answers (src/bot/lists.ts): answer about one item or group, not the whole list.
+  if (result.outcome === 'answer') {
+    const narrowed = narrowList(raw, result.faq);
+    if (narrowed) return narrowedFlow(input, narrowed, 'search:item');
+  }
+  const wholeLists = allListFaqs(raw, input.content);
+  if (wholeLists.length >= 2) return { ...severalAnswersFlow(input, wholeLists), outcome: 'search:all-lists' };
+  if (wholeLists.length === 1) return answerFlow(input, wholeLists[0]!.id, 'search:all-lists') ?? fallbackFlow(input);
+  if (result.outcome === 'none') {
+    // Follow-up to the previous answer ("I want boys items only", "and the girls?"): only when the
+    // question finds nothing on its own, so its own matches always win.
+    const last = !input.isNewSession && input.state.screen === 'faq' && input.state.faqId
+      ? input.content.faqs.find((f) => f.id === input.state.faqId)
+      : undefined;
+    const followUp = last ? narrowList(raw, last) : null;
+    if (followUp) return narrowedFlow(input, followUp, 'search:follow-up');
+    const anywhere = findInAnyList(raw, input.content);
+    if (anywhere) return narrowedFlow(input, anywhere, 'search:item');
+  }
 
   // Several questions in one message ("Fees for Form 1? Where is the school?"): answer each one.
   // When only one part has an answer, use it only if the message as a whole had none.

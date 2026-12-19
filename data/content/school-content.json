@@ -5,7 +5,7 @@
     "officeEmail": "eduvestlearning@gmail.com",
     "officeHours": "",
     "schoolAddress": "Senior Campus: 7004 Chikaka Street, Glen Norah A, Harare (near Spaceman Shops)",
-    "schoolWebsite": "facebook.com/p/Eduvest-Learning-Institution-100085064373125"
+    "schoolWebsite": "www.eduvestlearning.com | Facebook: facebook.com/p/Eduvest-Learning-Institution-100085064373125"
   },
   "categories": [
     {
@@ -37,7 +37,7 @@
           "slug": "about-levels",
           "title": "Classes we offer",
           "question": "Which classes and levels do you offer?",
-          "answer": "Secondary: Form 1 to Form 6 (ZJC, O Level and A Level).\nPrimary: Nursery / ECD A to Grade 6 at Eduvest Primary School, opening in January 2027.",
+          "answer": "Secondary: Form 1 to Form 6 (ZJC, O Level and A Level).\nPrimary: Nursery (ages 2–3) and ECD A to Grade 6 at Eduvest Primary School, opening in January 2027.\n\nSubject streams: Pure Sciences, Commercials, Humanities & Arts. Form 1 and 2 subjects include Mathematics, English Language, Shona Language, Combined Science, Computer Science, Geography, History, Principles of Accounting and Heritage Studies.",
           "keywords": [
             "classes",
             "levels",
@@ -56,7 +56,7 @@
           "slug": "about-primary",
           "title": "Eduvest Primary School",
           "question": "Do you have a primary school?",
-          "answer": "Yes. Eduvest Primary School opens in January 2027 for ECD A to Grade 6, at Stand No. 14071 Glen View 7, Harare.\n\nTuition is $270 per term ($90 per month), plus a $50 registration fee and a $184 uniform set. The school has new classrooms with desks and whiteboards, and separate new girls' and boys' toilets.",
+          "answer": "Yes. Eduvest Primary School opens in January 2027 for Nursery (children aged 2–3) and ECD A to Grade 6, at Stand No. 14071 Glen View 7, Harare.\n\nTuition is $270 per term ($90 per month), plus a $50 registration fee and a $184 uniform set. The school has new classrooms with desks and whiteboards, separate new girls' and boys' toilets, and school transport is available.",
           "keywords": [
             "primary",
             "have a primary",
@@ -72,10 +72,11 @@
           "slug": "about-values",
           "title": "Motto & values",
           "question": "What are the school's motto and values?",
-          "answer": "Motto: \"In Education We Invest & In God We Trust\".\n\nWe focus on quality education, caring and experienced staff, a safe and conducive environment, building bright futures, and academic and sporting excellence.",
+          "answer": "Motto: \"In Education We Invest & In God We Trust\".\n\nWe focus on quality education, caring and experienced staff, a safe and conducive environment, building bright futures, and academic and sporting excellence.\n\nSecondary school core values: Service (compassion and integrity), Teamwork (respect and collaboration), Ambition (grow, lead and make a positive impact) and Results (excellence and meaningful achievement).\n\nEduvest High School: \"Discipline • Hardwork • Results\" — \"Nurturing Today... Leading Tomorrow\".",
           "keywords": [
             "motto",
             "values",
+            "core values",
             "vision",
             "mission",
             "what do you stand for"
@@ -85,7 +86,7 @@
           "slug": "about-results",
           "title": "Pass rates",
           "question": "What are the school's pass rates?",
-          "answer": "Our most recent published ZIMSEC pass rates are 62% at O Level and 100% at A Level.\n\nIn 2026 the school ran the June and November ZIMSEC exams, including its first A Level Pure Sciences practical exams (Biology, Chemistry and Physics). (Source: end-of-year 2026 newsletter.)",
+          "answer": "ZIMSEC pass rates: 62% at O Level and 100% at A Level (end-of-2026 newsletter). Our 2027 admission flier lists the 2025 pass rates as A Level 100% and O Level 79%.\n\nIn 2026 the school ran the June and November ZIMSEC exams, including its first A Level Pure Sciences practical exams (Biology, Chemistry and Physics).",
           "keywords": [
             "pass rate",
             "pass rates",
@@ -115,6 +116,26 @@
             "lab",
             "labs"
           ]
+        },
+        {
+          "slug": "about-why-choose",
+          "title": "Why choose Eduvest?",
+          "question": "Why should I choose Eduvest?",
+          "answer": "Why choose Eduvest:\n• Qualified and dedicated teachers and expert faculty\n• Smart classrooms and a modern learning environment\n• Activity-based learning and personality development\n• ZIMSEC registered centre with excellent academic results\n• Discipline and character development\n• Safe campus and safe school transport\n• Sports facilities and a strong, supportive community\n• Holistic education for a brighter future",
+          "keywords": [
+            "why choose",
+            "why choose eduvest",
+            "why eduvest",
+            "why should i choose",
+            "benefits",
+            "advantages",
+            "zimsec registered",
+            "smart classrooms",
+            "expert faculty",
+            "activity based learning",
+            "what makes eduvest different",
+            "reputation"
+          ]
         }
       ]
     },
@@ -127,7 +148,7 @@
           "slug": "campus-all",
           "title": "Where we are",
           "question": "Where is the school?",
-          "answer": "We have 3 campuses, all in Harare:\n\nForm 3 to Form 6: Senior Campus (Campus 1, our main campus), 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus (Campus 2, the junior campus), 8619 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (ECD A to Grade 6): Primary Campus (Campus 3), Stand No. 14071 Glen View 7.",
+          "answer": "We have 3 campuses, all in Harare:\n\nForm 3 to Form 6: Senior Campus (Campus 1, our main campus), 7004 Chikaka Street, Glen Norah A (near Spaceman Shops).\nForm 1 and Form 2: ZJC Campus (Campus 2, the junior campus), No. 1869 corner Bindura Road and Chirundu Lane, Glen Norah A (near Kundai Primary).\nPrimary (Nursery, ECD A to Grade 6): Primary Campus (Campus 3), Stand No. 14071 Glen View 7.",
           "keywords": [
             "where is the school",
             "where are you",
@@ -168,7 +189,7 @@
           "slug": "campus-zjc",
           "title": "ZJC Campus: Form 1–2",
           "question": "Where is the Form 1 and Form 2 campus?",
-          "answer": "The ZJC Campus (also called Campus 2 or the junior campus) is at 8619 corner Bindura Road and Chirundu Lane, Glen Norah A, Harare, near Kundai Primary. It has Form 1 and Form 2.",
+          "answer": "The ZJC Campus (also called Campus 2 or the junior campus) is at No. 1869 corner Bindura Road and Chirundu Lane, Glen Norah A, Harare, near Kundai Primary. It has Form 1 and Form 2.",
           "keywords": [
             "zjc campus",
             "campus 2",
@@ -186,7 +207,7 @@
           "slug": "campus-primary",
           "title": "Primary school campus",
           "question": "Where is Eduvest Primary School?",
-          "answer": "Eduvest Primary School (Campus 3, the Primary Campus) is at Stand No. 14071 Glen View 7, Harare. It has Nursery / ECD A to Grade 6 and opens in January 2027.",
+          "answer": "Eduvest Primary School (Campus 3, the Primary Campus) is at Stand No. 14071 Glen View 7, Harare. It has Nursery (ages 2–3) and ECD A to Grade 6 and opens in January 2027.",
           "keywords": [
             "primary campus",
             "glen view",
@@ -202,7 +223,7 @@
           "slug": "campus-phones",
           "title": "Phone numbers",
           "question": "Which phone numbers can I call?",
-          "answer": "Main number for enquiries and registration (calls and WhatsApp): 0773 862 048.\n\nThe primary school flier also lists 0782 367 539 and 0775 176 658. The Form 1 flier also lists 0718 424 251 and 0718 528 192.\n\nEmail: eduvestlearning@gmail.com",
+          "answer": "Main number for enquiries and registration (calls and WhatsApp): 0773 862 048.\n\nThe primary school fliers also list 0782 367 539 and 0775 176 658. The secondary school fliers also list 0718 424 251, 0718 528 192 (WhatsApp) and 0780 885 244 (calls).\n\nEmail: eduvestlearning@gmail.com\nWebsite: www.eduvestlearning.com",
           "keywords": [
             "phone number",
             "phone numbers",
@@ -258,7 +279,7 @@
           "slug": "fees-primary",
           "title": "Primary fees (2027)",
           "question": "How much are the primary school fees?",
-          "answer": "Eduvest Primary School (ECD A to Grade 6), 2027:\n• Registration fee: $50\n• Uniform set: $184\n• Tuition: $270 per term ($90 per month)",
+          "answer": "Eduvest Primary School (Nursery and ECD A to Grade 6), 2027:\n• Registration fee: $50\n• Uniform set: $184\n• Tuition: $270 per term ($90 per month)\n\nNursery (children aged 2–3) has the same fees.",
           "keywords": [
             "primary fees",
             "primary school fees",
@@ -295,7 +316,7 @@
           "slug": "fees-discount",
           "title": "Sibling discount",
           "question": "Is there a discount for siblings?",
-          "answer": "Yes, on tuition fees:\n\n• One child at Eduvest Secondary and another at Eduvest Primary: you pay 80% of the tuition for both (20% off each child).\n• Two or more children at the same school (secondary or primary): you pay full tuition for one child and 80% for each of the others (20% off each next child).\n\nThe discount applies to tuition fees only. It does not apply to uniforms, groceries, transport, stationery or examination fees. (Source: end-of-year 2026 newsletter.)",
+          "answer": "Yes, on tuition fees:\n\n• One child at Eduvest Secondary and another at Eduvest Primary: you pay 80% of the tuition for both (20% off each child).\n• Two or more children at the same school (secondary or primary): you pay full tuition for one child and 80% for each of the others (20% off each next child).\n\nEduvest Primary School's Sibling Tuition Fees Benefit: first child pays 100% of tuition fees, second child pays 80%, third child pays 80%, and the benefit continues for further children.\n\nThe discount applies to tuition fees only. It does not apply to uniforms, groceries, transport, stationery or examination fees. (Source: end-of-year 2026 newsletter and school fliers.)",
           "keywords": [
             "discount",
             "sibling",
@@ -389,7 +410,7 @@
           "slug": "enrol-form1",
           "title": "Form 1 requirements",
           "question": "What do I need to enrol for Form 1?",
-          "answer": "To enrol for Form 1 (2027) bring:\n• Grade 7 results slip\n• Copy of birth certificate\n• $50 registration fee\n\nThe uniform set costs $208. Form 1 enrolment is open now.",
+          "answer": "To enrol for Form 1 (2027) bring:\n• Grade 7 results slip\n• Copy of birth certificate\n• $50 registration fee\n\nThe uniform set costs $208. Admissions for Form 1 to Form 6 are open for 2027.",
           "keywords": [
             "what do i need",
             "need to enrol",
@@ -406,7 +427,7 @@
           "slug": "enrol-primary",
           "title": "Primary enrolment",
           "question": "How do I enrol my child at the primary school?",
-          "answer": "Eduvest Primary School (ECD A to Grade 6) is enrolling for January 2027. The registration fee is $50 and the uniform set is $184.\n\nPlease call or WhatsApp 0773 862 048 to confirm which documents to bring.",
+          "answer": "Eduvest Primary School is enrolling for January 2027: Nursery (children aged 2–3) and ECD A to Grade 6. The registration fee is $50 and the uniform set is $184.\n\nPlease call or WhatsApp 0773 862 048 to confirm which documents to bring.",
           "keywords": [
             "primary enrolment",
             "enrol primary",
@@ -420,7 +441,7 @@
           "slug": "enrol-open",
           "title": "Classes open for 2027",
           "question": "Which classes are you enrolling for?",
-          "answer": "Enrolment is open for Form 1 to Form 6, and for ECD A to Grade 6 at the new Eduvest Primary School (opening January 2027).",
+          "answer": "Enrolment is open for Form 1 to Form 6, and for Nursery (ages 2–3) and ECD A to Grade 6 at the new Eduvest Primary School (opening January 2027).",
           "keywords": [
             "enrolling",
             "places available",
@@ -429,6 +450,54 @@
             "is enrolment open",
             "taking learners",
             "intake"
+          ]
+        },
+        {
+          "slug": "enrol-nursery",
+          "title": "Nursery (ages 2-3)",
+          "question": "Are you enrolling children aged 2 to 3?",
+          "answer": "Yes. Eduvest Primary School is enrolling Nursery for children aged 2–3 years for 2027.\n\nFees:\n• Registration fee: $50\n• Uniform set: $184\n• Tuition: $270 per term ($90 per month)\n\nThere is a child-friendly learning environment, caring and experienced staff, a safe and conducive environment, and a strong foundation for bright futures. Call or WhatsApp 0773 862 048.",
+          "keywords": [
+            "nursery",
+            "nursery enrolment",
+            "do you have nursery",
+            "is there a nursery",
+            "age 2",
+            "age 3",
+            "2 years",
+            "3 years",
+            "2 to 3",
+            "2-3 years",
+            "toddler",
+            "toddlers",
+            "preschool",
+            "pre school",
+            "early years",
+            "young children",
+            "enrol nursery"
+          ]
+        },
+        {
+          "slug": "enrol-stationery",
+          "title": "Form 1 & 2 stationery",
+          "question": "What stationery do Form 1 and Form 2 learners need?",
+          "answer": "Form 1 and Form 2 stationery requirements:\n• Each of 9 subjects: 1 x 2-quire book and 3 x 1-quire/72-page books\n• Total: 10 x 2-quire books and 30 x 72-page books\n• 1 pack of 2-ply tissue paper per term\n• 1 ream of Typek bond paper per term\n\nSubjects: Mathematics, English Language, Shona Language, Combined Science, Computer Science, Geography, History, Principles of Accounting and Heritage Studies.",
+          "keywords": [
+            "stationery",
+            "stationery requirements",
+            "stationery list",
+            "form 1 stationery",
+            "form 2 stationery",
+            "form 1 booklist",
+            "form 2 booklist",
+            "booklist",
+            "2 quire books",
+            "quire books",
+            "exercise books",
+            "bond paper",
+            "typek",
+            "tissue paper",
+            "school supplies"
           ]
         }
       ]
@@ -442,7 +511,7 @@
           "slug": "uniform-price",
           "title": "Uniform prices",
           "question": "How much is the school uniform?",
-          "answer": "The school sells uniforms as a set:\n• Form 1: $208\n• Primary: $184",
+          "answer": "Uniform prices:\n• Primary uniform set: $184\n• Secondary uniform set: $208 (boys) or $206 (girls)\n\nGirls' items: Blazer $35, Shirt x2 $24, Skirt $22, Jersey $20, Floppy hat $8, Tie $7, Satchel $20, Tracksuit $35, Sports short $7, Sports shirt $11, Cap $7, Report book $5, School ID $5.\n\nBoys' items: Blazer $35, Shirt x2 $24, Trousers x2 $24, Jersey $20, Floppy hat $8, Tie $7, Satchel $20, Tracksuit $35, Sports short $7, Sports shirt $11, Cap $7, Report book $5, School ID $5.",
           "keywords": [
             "uniform price",
             "uniform cost",
@@ -450,14 +519,17 @@
             "uniform set",
             "uniform",
             "buy uniform",
-            "where to buy uniform"
+            "where to buy uniform",
+            "uniform price list",
+            "uniform items",
+            "blazer price"
           ]
         },
         {
           "slug": "uniform-look",
           "title": "What the uniform is",
           "question": "What does the uniform look like?",
-          "answer": "Maroon blazer and maroon wide-brimmed hat, light-blue shirt, striped red-and-blue tie and navy jersey. There are separate boys' and girls' uniforms.\n\nSportswear: white and maroon tracksuits.",
+          "answer": "Maroon blazer and maroon wide-brimmed hat with light-blue shirt, striped red-and-blue tie and navy jersey (primary). There are separate boys' and girls' uniforms.\n\nSecondary (Eduvest High School dress code):\n• Monday, Tuesday and Thursday — maroon blazer with school badge, white shirt, school tie, grey sweater/vest, grey trousers (boys) or grey skirt (girls), maroon hat, white socks, black leather shoes.\n• Wednesday and Friday — sportswear: Eduvest tracksuit, school-colour T-shirt, cap with school logo and white sneakers.",
           "keywords": [
             "what does the uniform look like",
             "uniform colours",
@@ -467,7 +539,10 @@
             "tie",
             "jersey",
             "tracksuit",
-            "sportswear"
+            "sportswear",
+            "dress code",
+            "what to wear",
+            "sports uniform"
           ]
         }
       ]
@@ -481,7 +556,7 @@
           "slug": "life-transport",
           "title": "School transport",
           "question": "Do you offer transport?",
-          "answer": "Yes, school transport is available (the Eduvest Group of Schools van). Please call or WhatsApp 0773 862 048 for routes, pick-up points and costs.",
+          "answer": "Yes, school transport is available (Eduvest Group of Schools vans). The transport route price list has 22 routes covering Glen Norah, Glen View, Budiriro, Waterfalls, Highfield and nearby areas, with prices from $40 to $70.\n\nAsk for *all routes* to see the full price list, or name your area (for example: transport to Budiriro). Call or WhatsApp 0773 862 048 for pick-up points and to arrange transport.",
           "keywords": [
             "transport",
             "bus",
@@ -491,6 +566,110 @@
             "drop off",
             "route",
             "lift"
+          ]
+        },
+        {
+          "slug": "transport-routes-1-8",
+          "title": "Routes 1-8",
+          "question": "Which areas and stops are on routes 1 to 8?",
+          "answer": "Transport route price list (routes 1-8):\n• 1: Glen Norah A Chitubu, Spaceman, Glenview 7 (new and old stands) — $40\n• 2: Glen Norah B, C, Masimbi Area — $45\n• 3: Glenview 1, 2, 3, Area 8 — $45\n• 4: Budiriro 1, 2, 3 — $50\n• 5: Budiriro 4, 5, Cabs and Churu Farm — $60\n• 6: Fidelity — $50\n• 7: Southly Park — $65\n• 8: Ushewekunze near Fidelity then Maticha Area — $55 / $60",
+          "keywords": [
+            "route 1",
+            "route 2",
+            "route 3",
+            "route 4",
+            "route 5",
+            "route 6",
+            "route 7",
+            "route 8",
+            "glen norah",
+            "glen norah a",
+            "glen norah b",
+            "glen norah c",
+            "chitubu",
+            "spaceman",
+            "glenview 1",
+            "glenview 2",
+            "glenview 3",
+            "glenview 7",
+            "masimbi",
+            "area 8",
+            "budiriro",
+            "churu farm",
+            "cabs",
+            "fidelity",
+            "southly park",
+            "ushewekunze",
+            "maticha",
+            "transport to glen norah",
+            "transport to glenview",
+            "transport to budiriro",
+            "transport to churu farm",
+            "transport to fidelity",
+            "transport to maticha"
+          ]
+        },
+        {
+          "slug": "transport-routes-9-15",
+          "title": "Routes 9-15",
+          "question": "Which areas and stops are on routes 9 to 15?",
+          "answer": "Transport route price list (routes 9-15):\n• 9: Southlands — $60\n• 10: Stoneridge — $60\n• 11: Hopley — $50\n• 12: Waterfalls near Invines — $50\n• 13: Waterfalls Park Town & Beyond — $65\n• 14: Houghton Park — $50\n• 15: Aspindale — $50",
+          "keywords": [
+            "route 9",
+            "route 10",
+            "route 11",
+            "route 12",
+            "route 13",
+            "route 14",
+            "route 15",
+            "southlands",
+            "stoneridge",
+            "hopley",
+            "waterfalls",
+            "invines",
+            "waterfalls park",
+            "waterfalls town",
+            "houghton park",
+            "aspindale",
+            "transport to southlands",
+            "transport to stoneridge",
+            "transport to hopley",
+            "transport to waterfalls",
+            "transport to houghton park",
+            "transport to aspindale"
+          ]
+        },
+        {
+          "slug": "transport-routes-16-22",
+          "title": "Routes 16-22",
+          "question": "Which areas and stops are on routes 16 to 22?",
+          "answer": "Transport route price list (routes 16-22):\n• 16: Kambuzuma — $50\n• 17: Mufakose — $50\n• 18: Crowborough, Kuwadzana Magetsi Area — $65\n• 19: Lonchivour — $50\n• 20: Southerton — $50\n• 21: Town — $70\n• 22: Highfields — $45",
+          "keywords": [
+            "route 16",
+            "route 17",
+            "route 18",
+            "route 19",
+            "route 20",
+            "route 21",
+            "route 22",
+            "kambuzuma",
+            "mufakose",
+            "crowborough",
+            "kuwadzana",
+            "magetsi",
+            "lonchivour",
+            "southerton",
+            "town",
+            "highfields",
+            "harare town",
+            "cbd",
+            "transport to kambuzuma",
+            "transport to mufakose",
+            "transport to crowborough",
+            "transport to kuwadzana",
+            "transport to southerton",
+            "transport to highfields",
+            "transport to town"
           ]
         },
         {
@@ -520,14 +699,34 @@
           "slug": "life-facilities",
           "title": "Facilities",
           "question": "What facilities does the school have?",
-          "answer": "• New primary classrooms with desks and whiteboards\n• Separate new girls' and boys' toilets at the primary school\n• An outdoor sports (basketball) court\n• School transport (school van)",
+          "answer": "• New primary classrooms with desks and whiteboards\n• Separate new girls' and boys' toilets at the primary school\n• An outdoor sports (basketball) court and sports facilities\n• Smart classrooms (secondary)\n• School transport (school vans)",
           "keywords": [
             "facilities",
             "classrooms",
+            "smart classrooms",
             "toilets",
             "court",
             "basketball",
             "buildings"
+          ]
+        },
+        {
+          "slug": "life-lunch-menu",
+          "title": "Weekly lunch menu",
+          "question": "What is the weekly lunch menu?",
+          "answer": "Nursery to Grade 2 weekly lunch menu (2027):\n• Monday: Sadza + beef stew or chicken + vegetables\n• Tuesday: Spaghetti + beans\n• Wednesday: Rice + chicken + apple\n• Thursday: Macaroni + baked beans + coleslaw\n• Friday (half day): Mazoe juice + biscuits\n\nMeals are freshly prepared daily, balanced and nutritious for learners, and clean drinking water is available at all times.",
+          "keywords": [
+            "lunch",
+            "lunch menu",
+            "weekly lunch menu",
+            "weekly menu",
+            "meals",
+            "food",
+            "what do children eat",
+            "what is for lunch",
+            "lunch time",
+            "nursery lunch",
+            "menu for the week"
           ]
         },
         {
